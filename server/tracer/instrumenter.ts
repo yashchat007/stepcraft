@@ -62,6 +62,8 @@ const TYPE_KEYWORDS = new Set([
   'list',
   'tuple',
   'std',
+  'ListNode',
+  'TreeNode',
 ]);
 
 const NON_DECL_KEYWORDS = new Set([
@@ -1012,18 +1014,19 @@ function findSolutionClass(tokens: Token[]): {
   return null;
 }
 
-function buildParseExprForType(baseType: string, rawVar: string): string {
+function buildParseExprForType(baseType: string, rawVar: string, paramName: string): string {
   const norm = baseType.replace(/\s+/g, '');
-  if (norm === 'int' || norm === 'int32_t' || norm === 'size_t') return `__sc_parse_int(${rawVar})`;
-  if (norm === 'longlong' || norm === 'long' || norm === 'int64_t') return `__sc_parse_ll(${rawVar})`;
-  if (norm === 'double' || norm === 'float') return `__sc_parse_double(${rawVar})`;
-  if (norm === 'bool') return `__sc_parse_bool(${rawVar})`;
-  if (norm === 'string' || norm === 'std::string') return `__sc_parse_string(${rawVar})`;
-  if (norm === 'vector<int>' || norm === 'std::vector<int>') return `__sc_parse_vec_int(${rawVar})`;
-  if (norm === 'vector<longlong>' || norm === 'std::vector<longlong>') return `__sc_parse_vec_ll(${rawVar})`;
+  if (norm === 'int' || norm === 'int32_t' || norm === 'size_t') return `__sc_parse_int(${rawVar}, "${paramName}")`;
+  if (norm === 'longlong' || norm === 'long' || norm === 'int64_t') return `__sc_parse_ll(${rawVar}, "${paramName}")`;
+  if (norm === 'double' || norm === 'float') return `__sc_parse_double(${rawVar}, "${paramName}")`;
+  if (norm === 'bool') return `__sc_parse_bool(${rawVar}, "${paramName}")`;
+  if (norm === 'string' || norm === 'std::string') return `__sc_parse_string(${rawVar}, "${paramName}")`;
+  if (norm === 'vector<int>' || norm === 'std::vector<int>') return `__sc_parse_vec_int(${rawVar}, "${paramName}")`;
+  if (norm === 'vector<longlong>' || norm === 'std::vector<longlong>') return `__sc_parse_vec_ll(${rawVar}, "${paramName}")`;
   if (norm === 'vector<string>' || norm === 'std::vector<string>') return `__sc_parse_vec_str(${rawVar})`;
   if (norm === 'vector<vector<int>>' || norm === 'std::vector<vector<int>>') return `__sc_parse_vec2d_int(${rawVar})`;
   if (norm === 'vector<vector<longlong>>' || norm === 'std::vector<vector<longlong>>') return `__sc_parse_vec2d_ll(${rawVar})`;
+  if (norm === 'ListNode*') return `__sc_parse_listnode(${rawVar}, "${paramName}")`;
   return `${baseType}{}`;
 }
 
@@ -1031,7 +1034,16 @@ export function instrumentCpp(userCode: string): InstrumentResult {
   const { tokens, trailingWs } = tokenizeCpp(userCode);
   const emitter = new CodeEmitter();
 
+  const definesListNode = tokens.some(
+    (t, idx) => (t.text === 'struct' || t.text === 'class') && tokens[idx + 1]?.text === 'ListNode'
+  );
+  const definesTreeNode = tokens.some(
+    (t, idx) => (t.text === 'struct' || t.text === 'class') && tokens[idx + 1]?.text === 'TreeNode'
+  );
+
   // Emit include of generated runtime header on line 1
+  if (definesListNode) emitter.emit('#define STEPCRAFT_USER_LISTNODE\n', 1);
+  if (definesTreeNode) emitter.emit('#define STEPCRAFT_USER_TREENODE\n', 1);
   emitter.emit('#include "stepcraft_runtime.hpp"\n', 1);
 
   const hasMain = tokens.some((t, idx) => t.kind === 'ident' && t.text === 'main' && tokens[idx + 1]?.text === '(');
@@ -1123,8 +1135,9 @@ export function instrumentCpp(userCode: string): InstrumentResult {
       '\nint main() {',
       '    ios::sync_with_stdio(false);',
       '    cin.tie(nullptr);',
-      '    __SC_InputStore __sc_in;',
-      '    __sc_in.load();',
+      '    try {',
+      '        __SC_InputStore __sc_in;',
+      '        __sc_in.load();',
     ];
 
     const callArgs: string[] = [];
@@ -1132,18 +1145,21 @@ export function instrumentCpp(userCode: string): InstrumentResult {
       const rawVar = `__sc_raw_${argIdx}`;
       const argVar = `__sc_arg_${argIdx}`;
       const localType = p.baseType || 'int';
-      harnessLines.push(`    string ${rawVar} = __sc_in.get("${p.name}", ${argIdx});`);
-      harnessLines.push(`    ${localType} ${argVar} = ${buildParseExprForType(localType, rawVar)};`);
+      harnessLines.push(`        string ${rawVar} = __sc_in.get("${p.name}", ${argIdx});`);
+      harnessLines.push(`        ${localType} ${argVar} = ${buildParseExprForType(localType, rawVar, p.name)};`);
       callArgs.push(argVar);
     });
 
-    harnessLines.push('    Solution __sc_sol;');
+    harnessLines.push('        Solution __sc_sol;');
     if (m.returnType === 'void') {
-      harnessLines.push(`    __sc_sol.${m.name}(${callArgs.join(', ')});`);
+      harnessLines.push(`        __sc_sol.${m.name}(${callArgs.join(', ')});`);
     } else {
-      harnessLines.push(`    auto __sc_ans = __sc_sol.${m.name}(${callArgs.join(', ')});`);
-      harnessLines.push('    __sc_record_return(__sc_ans);');
+      harnessLines.push(`        auto __sc_ans = __sc_sol.${m.name}(${callArgs.join(', ')});`);
+      harnessLines.push('        __sc_record_return(__sc_ans);');
     }
+    harnessLines.push('    } catch (const __SC_InputError& __sc_e) {');
+    harnessLines.push('        __sc_record_input_error(__sc_e.msg);');
+    harnessLines.push('    }');
     harnessLines.push('    return 0;');
     harnessLines.push('}\n');
 

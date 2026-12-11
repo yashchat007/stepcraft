@@ -28,6 +28,27 @@ export const RUNTIME_HPP = String.raw`#ifndef STEPCRAFT_RUNTIME_HPP
 
 using namespace std;
 
+#ifndef STEPCRAFT_USER_LISTNODE
+struct ListNode {
+    int val;
+    ListNode* next;
+    ListNode() : val(0), next(nullptr) {}
+    ListNode(int x) : val(x), next(nullptr) {}
+    ListNode(int x, ListNode* next) : val(x), next(next) {}
+};
+#endif
+
+#ifndef STEPCRAFT_USER_TREENODE
+struct TreeNode {
+    int val;
+    TreeNode* left;
+    TreeNode* right;
+    TreeNode() : val(0), left(nullptr), right(nullptr) {}
+    TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+    TreeNode(int x, TreeNode* left, TreeNode* right) : val(x), left(left), right(right) {}
+};
+#endif
+
 inline string __sc_json_escape(const string& s) {
     string out;
     out.reserve(s.size() + 8);
@@ -257,6 +278,26 @@ inline string __sc_dump_val(const unordered_set<T>& s) {
     return out;
 }
 
+inline string __sc_dump_val(const ListNode* head) {
+    string out = "{\"type\":\"ListNode*\",\"value\":[";
+    unordered_set<const ListNode*> seen;
+    size_t count = 0;
+    const ListNode* cur = head;
+    while (cur != nullptr && count < 64) {
+        if (seen.count(cur)) break;
+        seen.insert(cur);
+        if (count++) out += ',';
+        out += to_string(cur->val);
+        cur = cur->next;
+    }
+    out += "]}";
+    return out;
+}
+
+inline string __sc_dump_val(ListNode* head) {
+    return __sc_dump_val(static_cast<const ListNode*>(head));
+}
+
 template <typename T>
 inline string __sc_dump_val(const T&) {
     return "{\"type\":\"other\",\"value\":\"<object>\"}";
@@ -418,6 +459,20 @@ inline T __sc_record_return(T val) {
     return val;
 }
 
+inline void __sc_record_input_error(const string& msg) {
+    auto& t = __SC_Tracer::instance();
+    t.init();
+    if (t.out.is_open()) {
+        t.out << "{\"__input_error\":\"" << __sc_json_escape(msg) << "\"}\n";
+        t.out.flush();
+    }
+}
+
+struct __SC_InputError {
+    string msg;
+    explicit __SC_InputError(string m) : msg(std::move(m)) {}
+};
+
 // ---------- Input Parsing Helpers for Solution Harness ----------
 
 inline string __sc_trim(const string& s) {
@@ -428,31 +483,78 @@ inline string __sc_trim(const string& s) {
     return s.substr(a, b - a);
 }
 
-inline int __sc_parse_int(const string& raw) {
+inline string __sc_preview_raw(const string& raw) {
     string s = __sc_trim(raw);
-    if (s.empty()) return 0;
-    return stoi(s);
+    if (s.empty()) return "<empty>";
+    if (s.size() > 28) return s.substr(0, 25) + "...";
+    return s;
 }
 
-inline long long __sc_parse_ll(const string& raw) {
+inline int __sc_parse_int(const string& raw, const string& paramName = "int") {
     string s = __sc_trim(raw);
-    if (s.empty()) return 0;
-    return stoll(s);
+    if (s.empty()) {
+        throw __SC_InputError("Input mismatch: expected 'int " + paramName + "', got <empty> — click Input in the top bar to update test values.");
+    }
+    try {
+        size_t pos = 0;
+        int val = stoi(s, &pos);
+        if (pos != s.size()) {
+            throw __SC_InputError("Input mismatch: expected 'int " + paramName + "', got '" + __sc_preview_raw(s) + "' — click Input in the top bar to update test values.");
+        }
+        return val;
+    } catch (const __SC_InputError&) {
+        throw;
+    } catch (...) {
+        throw __SC_InputError("Input mismatch: expected 'int " + paramName + "', got '" + __sc_preview_raw(s) + "' — click Input in the top bar to update test values.");
+    }
 }
 
-inline double __sc_parse_double(const string& raw) {
+inline long long __sc_parse_ll(const string& raw, const string& paramName = "long long") {
     string s = __sc_trim(raw);
-    if (s.empty()) return 0.0;
-    return stod(s);
+    if (s.empty()) {
+        throw __SC_InputError("Input mismatch: expected 'long long " + paramName + "', got <empty> — click Input in the top bar to update test values.");
+    }
+    try {
+        size_t pos = 0;
+        long long val = stoll(s, &pos);
+        if (pos != s.size()) {
+            throw __SC_InputError("Input mismatch: expected 'long long " + paramName + "', got '" + __sc_preview_raw(s) + "' — click Input in the top bar to update test values.");
+        }
+        return val;
+    } catch (const __SC_InputError&) {
+        throw;
+    } catch (...) {
+        throw __SC_InputError("Input mismatch: expected 'long long " + paramName + "', got '" + __sc_preview_raw(s) + "' — click Input in the top bar to update test values.");
+    }
 }
 
-inline bool __sc_parse_bool(const string& raw) {
+inline double __sc_parse_double(const string& raw, const string& paramName = "double") {
+    string s = __sc_trim(raw);
+    if (s.empty()) {
+        throw __SC_InputError("Input mismatch: expected 'double " + paramName + "', got <empty> — click Input in the top bar to update test values.");
+    }
+    try {
+        size_t pos = 0;
+        double val = stod(s, &pos);
+        if (pos != s.size()) {
+            throw __SC_InputError("Input mismatch: expected 'double " + paramName + "', got '" + __sc_preview_raw(s) + "' — click Input in the top bar to update test values.");
+        }
+        return val;
+    } catch (const __SC_InputError&) {
+        throw;
+    } catch (...) {
+        throw __SC_InputError("Input mismatch: expected 'double " + paramName + "', got '" + __sc_preview_raw(s) + "' — click Input in the top bar to update test values.");
+    }
+}
+
+inline bool __sc_parse_bool(const string& raw, const string& paramName = "bool") {
     string s = __sc_trim(raw);
     if (s == "true" || s == "1" || s == "TRUE") return true;
-    return false;
+    if (s == "false" || s == "0" || s == "FALSE") return false;
+    throw __SC_InputError("Input mismatch: expected 'bool " + paramName + "', got '" + __sc_preview_raw(s) + "' — click Input in the top bar to update test values.");
 }
 
-inline string __sc_parse_string(const string& raw) {
+inline string __sc_parse_string(const string& raw, const string& = "string") {
     string s = __sc_trim(raw);
     if (s.size() >= 2 && ((s.front() == '"' && s.back() == '"') || (s.front() == '\'' && s.back() == '\''))) {
         return s.substr(1, s.size() - 2);
@@ -460,7 +562,7 @@ inline string __sc_parse_string(const string& raw) {
     return s;
 }
 
-inline vector<int> __sc_parse_vec_int(const string& raw) {
+inline vector<int> __sc_parse_vec_int(const string& raw, const string& paramName = "vector<int>") {
     vector<int> res;
     size_t i = 0;
     while (i < raw.size()) {
@@ -468,7 +570,11 @@ inline vector<int> __sc_parse_vec_int(const string& raw) {
             size_t j = i + 1;
             while (j < raw.size() && isdigit((unsigned char)raw[j])) j++;
             if (j > i + (raw[i] == '-' || raw[i] == '+' ? 1 : 0)) {
-                res.push_back(stoi(raw.substr(i, j - i)));
+                try {
+                    res.push_back(stoi(raw.substr(i, j - i)));
+                } catch (...) {
+                    throw __SC_InputError("Input mismatch: invalid integer in 'vector<int> " + paramName + "' — click Input in the top bar to update test values.");
+                }
             }
             i = j;
         } else {
@@ -478,7 +584,7 @@ inline vector<int> __sc_parse_vec_int(const string& raw) {
     return res;
 }
 
-inline vector<long long> __sc_parse_vec_ll(const string& raw) {
+inline vector<long long> __sc_parse_vec_ll(const string& raw, const string& paramName = "vector<long long>") {
     vector<long long> res;
     size_t i = 0;
     while (i < raw.size()) {
@@ -486,7 +592,11 @@ inline vector<long long> __sc_parse_vec_ll(const string& raw) {
             size_t j = i + 1;
             while (j < raw.size() && isdigit((unsigned char)raw[j])) j++;
             if (j > i + (raw[i] == '-' || raw[i] == '+' ? 1 : 0)) {
-                res.push_back(stoll(raw.substr(i, j - i)));
+                try {
+                    res.push_back(stoll(raw.substr(i, j - i)));
+                } catch (...) {
+                    throw __SC_InputError("Input mismatch: invalid integer in 'vector<long long> " + paramName + "' — click Input in the top bar to update test values.");
+                }
             }
             i = j;
         } else {
@@ -494,6 +604,17 @@ inline vector<long long> __sc_parse_vec_ll(const string& raw) {
         }
     }
     return res;
+}
+
+inline ListNode* __sc_parse_listnode(const string& raw, const string& paramName = "ListNode*") {
+    vector<int> vals = __sc_parse_vec_int(raw, paramName);
+    ListNode dummy(0);
+    ListNode* tail = &dummy;
+    for (int v : vals) {
+        tail->next = new ListNode(v);
+        tail = tail->next;
+    }
+    return dummy.next;
 }
 
 inline vector<string> __sc_parse_vec_str(const string& raw) {

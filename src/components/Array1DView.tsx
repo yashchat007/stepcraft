@@ -3,6 +3,7 @@ import type { BoundPointer, WindowRange } from '../lib/heuristics.js';
 interface Array1DViewProps {
   name: string;
   values: unknown[];
+  isString?: boolean;
   pointers: BoundPointer[];
   windowRange: WindowRange | null;
   reads: number[];
@@ -13,14 +14,90 @@ const CELL_WIDTH = 56;
 const CELL_GAP = 6;
 const STRIDE = CELL_WIDTH + CELL_GAP;
 
+function renderCompactLookupTable(name: string, values: unknown[], reads: number[], writes: number[]) {
+  // Detect dominant default value (usually 0 or -1)
+  let zeroCount = 0;
+  let negOneCount = 0;
+  for (const v of values) {
+    if (v === 0) zeroCount++;
+    else if (v === -1) negOneCount++;
+  }
+  const defaultVal = negOneCount > zeroCount ? -1 : 0;
+  const isAsciiTable = values.length === 128 || values.length === 256;
+  const readSet = new Set(reads);
+  const writeSet = new Set(writes);
+
+  const activeEntries: Array<{ idx: number; val: unknown }> = [];
+  for (let i = 0; i < values.length; i++) {
+    if (values[i] !== defaultVal || readSet.has(i) || writeSet.has(i)) {
+      activeEntries.push({ idx: i, val: values[i] });
+    }
+  }
+
+  return (
+    <div className="bg-white border border-[#E4E7EC] rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2">
+          <span className="tabular-mono text-[12.5px] font-semibold text-[#111827]">{name}</span>
+          <span className="tabular-mono text-[11px] text-[#667085] bg-[#F7F8FA] border border-[#E4E7EC] px-1.5 py-0.5 rounded">
+            lookup[{values.length}] · default {defaultVal}
+          </span>
+        </div>
+        <span className="tabular-mono text-[11px] text-[#98A2B3]">
+          {activeEntries.length} active
+        </span>
+      </div>
+      {activeEntries.length === 0 ? (
+        <div className="text-[12px] text-[#98A2B3] tabular-mono">
+          All {values.length} entries are {defaultVal}
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {activeEntries.slice(0, 24).map(({ idx, val }) => {
+            const isWrite = writeSet.has(idx);
+            const isRead = readSet.has(idx);
+            const label =
+              isAsciiTable && idx >= 32 && idx <= 126
+                ? `'${String.fromCharCode(idx)}'`
+                : `[${idx}]`;
+            const pillClass = isWrite
+              ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+              : isRead
+                ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF]'
+                : 'bg-[#F7F8FA] border-[#E4E7EC] text-[#344054]';
+            return (
+              <span
+                key={idx}
+                className={`tabular-mono text-[11.5px] px-2 py-0.5 rounded-md border font-medium ${pillClass}`}
+              >
+                {label}: <strong className="font-semibold">{String(val)}</strong>
+              </span>
+            );
+          })}
+          {activeEntries.length > 24 && (
+            <span className="tabular-mono text-[11px] text-[#98A2B3] self-center">
+              +{activeEntries.length - 24} more
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Array1DView({
   name,
   values,
+  isString = false,
   pointers,
   windowRange,
   reads,
   writes,
 }: Array1DViewProps) {
+  // Collapse large helper lookup tables (e.g. hash[256]) into compact active-entries view
+  if (!isString && values.length > 32) {
+    return renderCompactLookupTable(name, values, reads, writes);
+  }
   const readSet = new Set(reads);
   const writeSet = new Set(writes);
 
@@ -47,7 +124,7 @@ export function Array1DView({
         <div className="flex items-center gap-2">
           <span className="tabular-mono text-[13px] font-semibold text-[#111827]">{name}</span>
           <span className="tabular-mono text-[11px] text-[#667085] bg-[#F7F8FA] border border-[#E4E7EC] px-1.5 py-0.5 rounded">
-            len {values.length}
+            {isString ? `string · len ${values.length}` : `len ${values.length}`}
           </span>
           {windowRange && (
             <span className="tabular-mono text-[11px] font-medium text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded">

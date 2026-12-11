@@ -1,4 +1,4 @@
-import { Terminal } from 'lucide-react';
+import { CheckCircle2, Info, Terminal } from 'lucide-react';
 import type { TraceResponse, TraceStep, TrackedVar } from '../../shared/types.js';
 import {
   classifyPointers,
@@ -6,8 +6,10 @@ import {
   detectGridCursors,
   type PinOverrideMap,
 } from '../lib/heuristics.js';
+import { narrateStep } from '../lib/narration.js';
 import { Array1DView } from './Array1DView.js';
 import { Grid2DView } from './Grid2DView.js';
+import { LinkedListView } from './LinkedListView.js';
 import { StateInspector } from './StateInspector.js';
 
 interface VisualStageProps {
@@ -19,7 +21,7 @@ interface VisualStageProps {
   onTogglePointer: (name: string, currentlyPinned: boolean) => void;
 }
 
-function is1DVar(v: TrackedVar): v is TrackedVar & { value: unknown[] } {
+function is1DVectorVar(v: TrackedVar): v is TrackedVar & { value: unknown[] } {
   return (
     (v.type === 'vector<int>' ||
       v.type === 'vector<long long>' ||
@@ -29,11 +31,19 @@ function is1DVar(v: TrackedVar): v is TrackedVar & { value: unknown[] } {
   );
 }
 
+function isStringArrayVar(v: TrackedVar): v is TrackedVar & { value: string } {
+  return v.type === 'string' && typeof v.value === 'string' && v.value.length > 0 && v.value.length <= 64;
+}
+
 function is2DVar(v: TrackedVar): v is TrackedVar & { value: unknown[][] } {
   return (
     (v.type === 'vector<vector<int>>' || v.type === 'vector<vector<long long>>') &&
     Array.isArray(v.value)
   );
+}
+
+function isListNodeVar(v: TrackedVar): v is TrackedVar & { value: number[] } {
+  return v.type === 'ListNode*' && Array.isArray(v.value);
 }
 
 export function VisualStage({
@@ -49,11 +59,26 @@ export function VisualStage({
   const isLastStep = steps.length > 0 && stepIndex === steps.length - 1;
 
   const vars = currentStep?.vars ?? [];
-  const arrays1D = vars.filter(is1DVar);
-  const grids2D = vars.filter(is2DVar);
+  const changedSet = new Set(currentStep?.changedVars ?? []);
 
-  const primary1DLen = arrays1D.length > 0 ? arrays1D[0].value.length : 0;
-  const has2DGridOnly = arrays1D.length === 0 && grids2D.length > 0;
+  // Build ordered 1D stage items: primary strings & normal vectors (<=32) first, large lookup tables after
+  const stringVars = vars.filter(isStringArrayVar);
+  const vectorVars = vars.filter(is1DVectorVar);
+  const primaryVectors = vectorVars.filter((v) => v.value.length <= 32);
+  const lookupVectors = vectorVars.filter((v) => v.value.length > 32);
+
+  const primary1DItems: Array<{ name: string; values: unknown[]; isString: boolean }> = [
+    ...primaryVectors.map((v) => ({ name: v.name, values: v.value, isString: false })),
+    ...stringVars.map((v) => ({ name: v.name, values: Array.from(v.value), isString: true })),
+  ];
+  const lookup1DItems: Array<{ name: string; values: unknown[]; isString: boolean }> =
+    lookupVectors.map((v) => ({ name: v.name, values: v.value, isString: false }));
+
+  const grids2D = vars.filter(is2DVar);
+  const linkedLists = vars.filter(isListNodeVar);
+
+  const primary1DLen = primary1DItems.length > 0 ? primary1DItems[0].values.length : 0;
+  const has2DGridOnly = primary1DItems.length === 0 && grids2D.length > 0;
 
   const { pointers, isEffectivePointer } = classifyPointers(
     vars,
@@ -69,6 +94,7 @@ export function VisualStage({
     currentStep && currentStep.line >= 1 && currentStep.line <= codeLines.length
       ? codeLines[currentStep.line - 1].trim()
       : '';
+  const narration = narrateStep(currentStep, activeLineSnippet);
 
   return (
     <div className="h-full flex flex-col bg-[#F7F8FA] overflow-hidden">
@@ -100,6 +126,14 @@ export function VisualStage({
         )}
       </div>
 
+      {/* Plain-English Step Narration Strip */}
+      {narration && (
+        <div className="shrink-0 px-4 py-2 border-b border-[#E4E7EC] bg-[#FFFFFF] flex items-center gap-2 text-[12.5px] text-[#344054]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0" />
+          <span className="font-medium truncate">{narration}</span>
+        </div>
+      )}
+
       {/* Main Scrollable Canvas (padded at bottom for floating PlaybackDock) */}
       <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 pb-24">
         {isRunning && !currentStep ? (
@@ -130,16 +164,49 @@ export function VisualStage({
           </div>
         ) : (
           <div className="max-w-4xl mx-auto space-y-4">
-            {/* 1D Arrays */}
-            {arrays1D.map((arr, idx) => (
+            {/* Execution Summary Banner (on final step or truncated) */}
+            {(isLastStep || trace.truncated) && (
+              <div
+                className={`rounded-xl border px-4 py-2.5 flex items-center gap-2.5 text-[12.5px] ${
+                  trace.truncated
+                    ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+                    : 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                }`}
+              >
+                {trace.truncated ? (
+                  <Info className="w-4 h-4 shrink-0 text-[#D97706]" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-[#059669]" />
+                )}
+                <span>
+                  {trace.truncated
+                    ? `Analyzed ${steps.length} steps (safety cap reached). Use a shorter input or scrub steps 1–${steps.length} below.`
+                    : `Execution completed cleanly in ${steps.length} steps.`}
+                </span>
+              </div>
+            )}
+
+            {/* Primary 1D Arrays & Strings */}
+            {primary1DItems.map((arr, idx) => (
               <Array1DView
                 key={arr.name}
                 name={arr.name}
-                values={arr.value}
+                values={arr.values}
+                isString={arr.isString}
                 pointers={idx === 0 ? pointers : []}
                 windowRange={idx === 0 ? windowRange : null}
                 reads={currentStep?.access.reads1D[arr.name] ?? []}
                 writes={currentStep?.access.writes1D[arr.name] ?? []}
+              />
+            ))}
+
+            {/* Linked Lists (ListNode*) */}
+            {linkedLists.map((ll) => (
+              <LinkedListView
+                key={ll.name}
+                name={ll.name}
+                nodes={ll.value}
+                changed={changedSet.has(ll.name)}
               />
             ))}
 
@@ -160,10 +227,23 @@ export function VisualStage({
               </div>
             )}
 
+            {/* Compact Lookup Tables (>32 elements) */}
+            {lookup1DItems.map((arr) => (
+              <Array1DView
+                key={arr.name}
+                name={arr.name}
+                values={arr.values}
+                pointers={[]}
+                windowRange={null}
+                reads={currentStep?.access.reads1D[arr.name] ?? []}
+                writes={currentStep?.access.writes1D[arr.name] ?? []}
+              />
+            ))}
+
             {/* State Inspector Table */}
             <StateInspector
               step={currentStep}
-              has1DArray={arrays1D.length > 0}
+              has1DArray={primary1DItems.length > 0}
               isEffectivePointer={isEffectivePointer}
               onTogglePointer={onTogglePointer}
               returnValue={trace.returnValue}

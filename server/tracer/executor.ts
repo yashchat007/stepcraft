@@ -101,20 +101,52 @@ function mapCompilerDiagnostics(
 ): { message: string; firstLine?: number } {
   let firstLine: number | undefined;
   const lines = stderr.split(/\r?\n/);
-  const remapped = lines.map((line) => {
-    const m = line.match(/^(?:.*?main\.cpp):(\d+):(\d+:)?\s*(.*)$/);
+  const cleaned: string[] = [];
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    // Skip GCC source echo lines ("   12 | ...") and caret/underline lines ("      |   ^~~~")
+    if (/^\d*\s*\|/.test(trimmed)) continue;
+    // Skip internal runtime header notes or wrapper noise
+    if (
+      trimmed.includes('stepcraft_runtime.hpp') ||
+      trimmed.includes('__SC_Scope') ||
+      trimmed.includes('__sc_step') ||
+      trimmed.includes('__sc_reg') ||
+      trimmed.includes('__sc_ret_') ||
+      trimmed.includes('__sc_fs_') ||
+      trimmed.includes('__sc_fb_') ||
+      trimmed.includes('__sc_fn_')
+    ) {
+      continue;
+    }
+
+    const m = rawLine.match(/^(?:.*?main\.cpp):(\d+):(?:\d+:)?\s*(?:(error|warning|note):\s*)?(.*)$/);
     if (m) {
       const genLine = Number.parseInt(m[1], 10);
+      const severity = m[2] ?? '';
+      const detail = m[3].trim();
+      if (severity === 'note' && cleaned.length > 0) continue;
       const userLine = lineMap[Math.max(0, genLine - 1)] ?? genLine;
-      if (firstLine === undefined) firstLine = userLine;
-      const col = m[2] ? m[2] : '';
-      return `Line ${userLine}:${col} ${m[3]}`;
+      if (firstLine === undefined && severity !== 'warning') {
+        firstLine = userLine;
+      }
+      const entry = `Line ${userLine}: ${detail}`;
+      if (!cleaned.includes(entry)) cleaned.push(entry);
+      continue;
     }
-    return line;
-  });
+
+    // Strip any raw .tmp path prefix from remaining lines
+    const noPath = trimmed.replace(/[A-Za-z]:\\[^\s:]+\\main\.cpp:?/g, '').replace(/\/[^\s:]+\/main\.cpp:?/g, '').trim();
+    if (noPath && !noPath.startsWith('In file included from') && !noPath.startsWith('In member function') && !noPath.startsWith('In function')) {
+      if (!cleaned.includes(noPath)) cleaned.push(noPath);
+    }
+  }
 
   return {
-    message: remapped.join('\n').trim() || 'Compilation failed.',
+    message: cleaned.slice(0, 6).join('\n') || 'Compilation failed. Check your C++ syntax.',
     firstLine,
   };
 }
@@ -266,13 +298,16 @@ export async function executeTrace(req: TraceRequest): Promise<TraceResponse> {
     let truncated = false;
     let truncatedReason: 'step_limit' | 'timeout' | undefined;
     let returnValue: { type: string; value: unknown } | null = null;
+    let inputErrorMsg: string | null = null;
 
     for (const line of rawContent.split(/\r?\n/)) {
       const trimmed = line.trim();
       if (!trimmed) continue;
       try {
         const obj = JSON.parse(trimmed) as Record<string, unknown>;
-        if (obj.__truncated) {
+        if (typeof obj.__input_error === 'string') {
+          inputErrorMsg = obj.__input_error;
+        } else if (obj.__truncated) {
           truncated = true;
           truncatedReason = 'step_limit';
         } else if (obj.__return && typeof obj.__return === 'object') {
@@ -283,6 +318,25 @@ export async function executeTrace(req: TraceRequest): Promise<TraceResponse> {
       } catch {
         // Ignore malformed partial line if process was killed mid-write
       }
+    }
+
+    if (inputErrorMsg) {
+      return {
+        ok: false,
+        steps: [],
+        stdout: runRes.stdout,
+        returnValue: null,
+        truncated: false,
+        maxSteps,
+        mode: instrumented.mode,
+        entryPoint: instrumented.entryPoint,
+        compileTimeMs,
+        runTimeMs,
+        error: {
+          stage: 'input',
+          message: inputErrorMsg,
+        },
+      };
     }
 
     const steps = analyzeTraceSteps(rawSteps, userCode);

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRESETS } from '../shared/presets.js';
+import {
+  doesInputMatchSignature,
+  extractSolutionSignature,
+  generateDefaultInput,
+} from '../shared/signature.js';
 import type { TraceResponse } from '../shared/types.js';
 import { CodeEditor } from './components/CodeEditor.tsx';
 import { PlaybackDock } from './components/PlaybackDock.tsx';
@@ -8,7 +13,7 @@ import { VisualStage } from './components/VisualStage.tsx';
 import { runTrace } from './lib/api.ts';
 import type { PinOverrideMap } from './lib/heuristics.ts';
 
-const SPEED_OPTIONS = [1200, 600, 300, 150];
+const SPEED_OPTIONS = [4400, 2200, 1100, 550];
 
 export function App() {
   const initialPreset = PRESETS[0];
@@ -20,7 +25,7 @@ export function App() {
   const [tracedCodeSnapshot, setTracedCodeSnapshot] = useState<string>(initialPreset.code);
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [speedMs, setSpeedMs] = useState<number>(600);
+  const [speedMs, setSpeedMs] = useState<number>(1100);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [pointerOverrides, setPointerOverrides] = useState<PinOverrideMap>({});
 
@@ -77,13 +82,23 @@ export function App() {
     [executeCode]
   );
 
-  const handleCodeChange = useCallback((nextCode: string) => {
-    setCode(nextCode);
-    setSelectedPresetId((prev) => {
-      const match = PRESETS.find((p) => p.id === prev);
-      return match && match.code === nextCode ? prev : 'custom';
-    });
-  }, []);
+  const handleCodeChange = useCallback(
+    (nextCode: string) => {
+      setCode(nextCode);
+      setSelectedPresetId((prev) => {
+        const match = PRESETS.find((p) => p.id === prev);
+        return match && match.code === nextCode ? prev : 'custom';
+      });
+
+      // Auto-sync test input when user pastes a Solution with a different signature
+      const sig = extractSolutionSignature(nextCode);
+      if (sig && sig.params.length > 0 && !doesInputMatchSignature(input, sig.params)) {
+        setInput(generateDefaultInput(sig.params));
+        setPointerOverrides({});
+      }
+    },
+    [input]
+  );
 
   const handleTogglePointer = useCallback((name: string, currentlyPinned: boolean) => {
     setPointerOverrides((prev) => ({

@@ -11,6 +11,8 @@ export type VarType =
   | 'vector<string>'
   | 'vector<vector<int>>'
   | 'vector<vector<long long>>'
+  | 'ListNode*'
+  | 'TreeNode*'
   | 'map'
   | 'set'
   | 'pair'
@@ -51,7 +53,7 @@ export interface TraceRequest {
 }
 
 export interface TraceError {
-  stage: 'parse' | 'compile' | 'runtime' | 'timeout';
+  stage: 'parse' | 'input' | 'compile' | 'runtime' | 'timeout';
   message: string;
   line?: number;
 }

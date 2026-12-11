@@ -115,7 +115,7 @@ public:
     console.log(`PASS [infinite-loop-cap]: truncated at ${res.steps.length} steps (${res.truncatedReason})`);
   }
 
-  // 7. Compile error mapped back to user line
+  // 7. Compile error mapped back to user line & stripped of internal instrumentation
   {
     const code = `class Solution {
 public:
@@ -128,7 +128,76 @@ public:
     assert.equal(res.ok, false);
     assert.equal(res.error?.stage, 'compile');
     assert.equal(res.error?.line, 4, `Expected compile error on line 4, got ${res.error?.line}`);
-    console.log(`PASS [compile-error-mapping]: mapped error to line ${res.error?.line}`);
+    assert.ok(!res.error?.message.includes('__sc_step'), 'Error should not expose __sc_step');
+    assert.ok(!res.error?.message.includes('.tmp'), 'Error should not expose .tmp path');
+    console.log(`PASS [compile-error-mapping]: mapped error to line ${res.error?.line} ("${res.error?.message}")`);
+  }
+
+  // 8. lengthOfLongestSubstring (string + hash[256])
+  {
+    const code = `class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        vector<int> hash(256, -1);
+        int l = 0, maxlen = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            if (hash[s[r]] >= l) {
+                l = hash[s[r]] + 1;
+            }
+            hash[s[r]] = r;
+            int len = r - l + 1;
+            if (len > maxlen) maxlen = len;
+        }
+        return maxlen;
+    }
+};`;
+    const res = await executeTrace({ code, input: 's = "abcabcbb"' });
+    assert.equal(res.ok, true, `lengthOfLongestSubstring failed: ${res.error?.message}`);
+    assert.equal(res.returnValue?.value, 3);
+    const hasStringRead = res.steps.some((st) => (st.access.reads1D.s?.length ?? 0) > 0);
+    assert.equal(hasStringRead, true, 'Should record reads1D on string s');
+    console.log(`PASS [longest-substring]: ${res.steps.length} steps, return=${res.returnValue?.value}`);
+  }
+
+  // 9. addTwoNumbers (ListNode* support)
+  {
+    const code = `class Solution {
+public:
+    ListNode* addTwoNumbers(ListNode* l1, ListNode* l2) {
+        ListNode* dummy = new ListNode(0);
+        ListNode* curr = dummy;
+        int carry = 0;
+        while (l1 != nullptr || l2 != nullptr || carry != 0) {
+            int sum = carry;
+            if (l1 != nullptr) { sum += l1->val; l1 = l1->next; }
+            if (l2 != nullptr) { sum += l2->val; l2 = l2->next; }
+            carry = sum / 10;
+            curr->next = new ListNode(sum % 10);
+            curr = curr->next;
+        }
+        return dummy->next;
+    }
+};`;
+    const res = await executeTrace({ code, input: 'l1 = [2, 4, 3]\nl2 = [5, 6, 4]' });
+    assert.equal(res.ok, true, `addTwoNumbers failed: ${res.error?.message}`);
+    assert.equal(res.returnValue?.type, 'ListNode*');
+    assert.deepEqual(res.returnValue?.value, [7, 0, 8]);
+    console.log(`PASS [add-two-numbers]: ${res.steps.length} steps, return=${JSON.stringify(res.returnValue?.value)}`);
+  }
+
+  // 10. Safe input parsing (no uncaught stoi crash)
+  {
+    const code = `class Solution {
+public:
+    bool isPalindrome(int x) {
+        return x >= 0;
+    }
+};`;
+    const res = await executeTrace({ code, input: 'nums = [2, 5, 7]\ntarget = 9' });
+    assert.equal(res.ok, false);
+    assert.equal(res.error?.stage, 'input');
+    assert.ok(res.error?.message.includes('Input mismatch'), `Unexpected message: ${res.error?.message}`);
+    console.log(`PASS [safe-input-parse]: "${res.error?.message}"`);
   }
 
   console.log('\nAll Stepcraft tracer tests passed!');

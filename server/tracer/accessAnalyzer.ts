@@ -188,7 +188,7 @@ function parseLineSubscripts(
                   pushUnique2D(reads2D, ident, r, c);
                 }
               }
-              i = second.closeIdx + 1;
+              i = j + 1;
               continue;
             }
           } else if (known1D.has(ident)) {
@@ -204,7 +204,7 @@ function parseLineSubscripts(
                 pushUnique1D(reads1D, ident, idx);
               }
             }
-            i = first.closeIdx + 1;
+            i = j + 1;
             continue;
           }
         }
@@ -248,6 +248,8 @@ export function analyzeTraceSteps(rawSteps: RawTraceStep[], userCode: string): T
     for (const v of cur.vars) {
       if ((v.type === 'int' || v.type === 'long long') && typeof v.value === 'number') {
         scalarEnv[v.name] = v.value;
+      } else if (v.type === 'string' && typeof v.value === 'string') {
+        known1D.set(v.name, v.value.length);
       } else if (is1DArrayType(v.type) && Array.isArray(v.value)) {
         known1D.set(v.name, v.value.length);
       } else if (is2DGridType(v.type) && Array.isArray(v.value)) {

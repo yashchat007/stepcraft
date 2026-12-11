@@ -35,6 +35,9 @@ function formatScalarValue(v: TrackedVar): string {
 }
 
 function formatReturnVal(ret: { type: string; value: unknown }): string {
+  if (ret.type === 'ListNode*' && Array.isArray(ret.value)) {
+    return ret.value.length > 0 ? ret.value.join(' → ') : 'nullptr';
+  }
   if (Array.isArray(ret.value)) {
     return `[${ret.value.map((x) => (Array.isArray(x) ? `[${x.join(', ')}]` : String(x))).join(', ')}]`;
   }
@@ -61,7 +64,9 @@ export function StateInspector({
       v.type !== 'vector<bool>' &&
       v.type !== 'vector<string>' &&
       v.type !== 'vector<vector<int>>' &&
-      v.type !== 'vector<vector<long long>>'
+      v.type !== 'vector<vector<long long>>' &&
+      v.type !== 'ListNode*' &&
+      v.type !== 'TreeNode*'
   );
 
   const changedSet = new Set(step?.changedVars ?? []);

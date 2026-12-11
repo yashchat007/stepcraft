@@ -23,10 +23,10 @@ interface PlaybackDockProps {
 }
 
 const SPEED_LABELS: Record<number, string> = {
-  1200: '0.5×',
-  600: '1×',
-  300: '2×',
-  150: '4×',
+  4400: '0.25×',
+  2200: '0.5×',
+  1100: '1×',
+  550: '2×',
 };
 
 export function PlaybackDock({
