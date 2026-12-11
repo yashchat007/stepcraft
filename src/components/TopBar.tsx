@@ -54,9 +54,9 @@ export function TopBar({
       .join(' · ') || 'No input';
 
   return (
-    <header className="h-12 shrink-0 bg-black border-b border-white/[0.07] px-4 flex items-center justify-between gap-4 z-30">
+    <header className="h-12 shrink-0 bg-black border-b border-white/[0.07] px-4 flex items-center justify-between gap-2.5 z-30">
       {/* Brand + Preset Selector */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
           <svg
             width="20"
@@ -75,20 +75,20 @@ export function TopBar({
           <span className="text-[14px] font-semibold tracking-[-0.02em] text-white">
             Stepcraft
           </span>
-          <span className="hidden sm:inline-block text-[10px] font-medium uppercase tracking-wider text-[#71717A] bg-[#121214] border border-white/[0.08] px-1.5 py-0.5 rounded">
+          <span className="hidden lg:inline-block text-[10px] font-medium uppercase tracking-wider text-[#71717A] bg-[#121214] border border-white/[0.08] px-1.5 py-0.5 rounded">
             C++20
           </span>
         </div>
 
-        <div className="h-3.5 w-px bg-white/[0.08]" />
+        <div className="h-3.5 w-px bg-white/[0.08] shrink-0" />
 
         {/* Preset Selector */}
-        <div className="relative flex items-center shrink-0">
+        <div className="relative flex items-center min-w-0">
           <select
             aria-label="Algorithm Preset"
             value={selectedPresetId}
             onChange={(e) => onSelectPreset(e.target.value)}
-            className="sc-select bg-[#121214] hover:bg-[#18181B] border border-white/[0.08] rounded-md pl-2.5 pr-7 py-1 text-[12.5px] font-medium text-[#E4E4E7] whitespace-nowrap focus:outline-none focus:border-white/30 transition-colors cursor-pointer"
+            className="sc-select bg-[#121214] hover:bg-[#18181B] border border-white/[0.08] rounded-md pl-2.5 pr-7 py-1 text-[12.5px] font-medium text-[#E4E4E7] max-w-full min-w-0 truncate focus:outline-none focus:border-white/30 transition-colors cursor-pointer"
           >
             {presets.map((p) => (
               <option key={p.id} value={p.id} className="bg-[#121214] text-[#E4E4E7]">
@@ -106,13 +106,13 @@ export function TopBar({
       </div>
 
       {/* Right Controls: Test Input Pill + Step Counter + Solid White Run Pill */}
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex items-center gap-2.5 min-w-0 shrink">
         {/* Test Input Pill + Popover */}
-        <div className="relative" ref={popoverRef}>
+        <div className="relative flex-1 min-w-0 max-w-[260px]" ref={popoverRef}>
           <button
             type="button"
             onClick={() => setInputOpen((o) => !o)}
-            className={`flex items-center gap-2 px-2.5 py-1 rounded-md border text-[12px] transition-colors max-w-[280px] cursor-pointer ${
+            className={`w-full flex items-center gap-2 px-2.5 py-1 rounded-md border text-[12px] transition-colors min-w-0 cursor-pointer ${
               inputOpen
                 ? 'bg-[#18181B] border-white/25 text-white'
                 : 'bg-[#121214] hover:bg-[#18181B] border-white/[0.08] text-[#A1A1AA]'

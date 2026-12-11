@@ -185,22 +185,6 @@ export function Array1DView({
                 </div>
               )}
 
-              {/* Active Window Subtle Highlight Band */}
-              {windowRange && (
-                <div
-                  className="absolute h-[52px] rounded-lg bg-white/[0.03] border border-white/[0.14] pointer-events-none transition-all duration-200"
-                  style={{
-                    top: `${showBracket ? 52 : 20}px`,
-                    left: `${windowRange.start * STRIDE - 3}px`,
-                    width: `${
-                      (windowRange.end - windowRange.start + 1) * CELL_WIDTH +
-                      (windowRange.end - windowRange.start) * CELL_GAP +
-                      6
-                    }px`,
-                  }}
-                />
-              )}
-
               {/* Indexed Cells Row */}
               <div className="flex items-start" style={{ gap: `${CELL_GAP}px` }}>
                 {values.map((val, idx) => {
@@ -272,6 +256,19 @@ export function Array1DView({
                   );
                 })}
               </div>
+
+              {/* Clean Thin Horizontal Bracket Below Endpoint Pointers */}
+              {windowRange && windowRange.end > windowRange.start && (
+                <div className="relative h-3.5 pointer-events-none">
+                  <div
+                    className="absolute top-0 border-b border-l border-r border-white/25 rounded-b-sm h-2.5 transition-all duration-200"
+                    style={{
+                      left: `${windowRange.start * STRIDE + CELL_WIDTH / 2}px`,
+                      width: `${(windowRange.end - windowRange.start) * STRIDE}px`,
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
             {/* Out-of-bounds docked pointer badges */}
