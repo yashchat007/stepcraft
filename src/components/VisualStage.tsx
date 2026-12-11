@@ -190,6 +190,7 @@ export function VisualStage({
                 windowRange={idx === 0 ? windowRange : null}
                 reads={currentStep?.access.reads1D[arr.name] ?? []}
                 writes={currentStep?.access.writes1D[arr.name] ?? []}
+                activeLineSnippet={activeLineSnippet}
               />
             ))}
 

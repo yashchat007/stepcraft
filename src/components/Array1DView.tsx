@@ -8,6 +8,7 @@ interface Array1DViewProps {
   windowRange: WindowRange | null;
   reads: number[];
   writes: number[];
+  activeLineSnippet?: string;
 }
 
 const CELL_WIDTH = 56;
@@ -92,6 +93,7 @@ export function Array1DView({
   windowRange,
   reads,
   writes,
+  activeLineSnippet = '',
 }: Array1DViewProps) {
   if (!isString && values.length > 32) {
     return renderCompactLookupTable(name, values, reads, writes);
@@ -257,18 +259,44 @@ export function Array1DView({
                 })}
               </div>
 
-              {/* Clean Thin Horizontal Bracket Below Endpoint Pointers */}
-              {windowRange && windowRange.end > windowRange.start && (
-                <div className="relative h-3.5 pointer-events-none">
-                  <div
-                    className="absolute top-0 border-b border-l border-r border-white/25 rounded-b-sm h-2.5 transition-all duration-200"
-                    style={{
-                      left: `${windowRange.start * STRIDE + CELL_WIDTH / 2}px`,
-                      width: `${(windowRange.end - windowRange.start) * STRIDE}px`,
-                    }}
-                  />
-                </div>
-              )}
+              {/* Clean Thin Horizontal Bracket Below Endpoint Pointers with Descriptive Caption */}
+              {windowRange && windowRange.end > windowRange.start && (() => {
+                const sIdx = windowRange.start;
+                const eIdx = windowRange.end;
+                const leftX = sIdx * STRIDE + CELL_WIDTH / 2;
+                const widthPx = (eIdx - sIdx) * STRIDE;
+                const span = eIdx - sIdx + 1;
+                const vStart = values[sIdx];
+                const vEnd = values[eIdx];
+                const bothRead = readSet.has(sIdx) && readSet.has(eIdx);
+
+                let caption = `span = ${span}`;
+                if (bothRead && typeof vStart === 'number' && typeof vEnd === 'number') {
+                  if (activeLineSnippet.includes('+')) {
+                    caption = `${name}[${sIdx}] (${vStart}) + ${name}[${eIdx}] (${vEnd}) = ${vStart + vEnd}`;
+                  } else {
+                    caption = `${name}[${sIdx}] (${vStart}) vs ${name}[${eIdx}] (${vEnd})`;
+                  }
+                }
+
+                return (
+                  <div className="relative h-6 pointer-events-none">
+                    <div
+                      className="absolute top-0 border-b border-l border-r border-white/25 rounded-b-sm h-2.5 transition-all duration-200"
+                      style={{
+                        left: `${leftX}px`,
+                        width: `${widthPx}px`,
+                      }}
+                    />
+                    <span
+                      className="absolute top-0.5 -translate-x-1/2 tabular-mono text-[10.5px] text-[#71717A] bg-black px-1.5 whitespace-nowrap transition-all duration-200"
+                      style={{ left: `${leftX + widthPx / 2}px` }}
+                    >
+                      {caption}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Out-of-bounds docked pointer badges */}
