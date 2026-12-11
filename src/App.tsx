@@ -29,8 +29,8 @@ export function App() {
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [pointerOverrides, setPointerOverrides] = useState<PinOverrideMap>({});
 
-  // Draggable split pane percentage (left editor width)
-  const [splitPct, setSplitPct] = useState<number>(44);
+  // Draggable 50/50 split pane percentage (left editor width)
+  const [splitPct, setSplitPct] = useState<number>(50);
   const containerRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef<boolean>(false);
 
@@ -203,7 +203,7 @@ export function App() {
   const isStale = trace !== null && code !== tracedCodeSnapshot;
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F7F8FA] text-[#111827]">
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-black text-[#E4E4E7]">
       <TopBar
         presets={PRESETS}
         selectedPresetId={selectedPresetId}
@@ -234,7 +234,7 @@ export function App() {
           />
         </section>
 
-        {/* Subtle Draggable Hairline Divider */}
+        {/* Subtle 1px Hairline Divider */}
         <div
           role="separator"
           aria-orientation="vertical"
@@ -244,7 +244,7 @@ export function App() {
           }}
           className="w-[5px] -mx-[2px] z-20 cursor-col-resize flex items-center justify-center group select-none shrink-0"
         >
-          <div className="w-px h-full bg-[#E4E7EC] group-hover:w-[2px] group-hover:bg-[#2563EB] transition-colors" />
+          <div className="w-px h-full bg-white/[0.07] group-hover:w-[2px] group-hover:bg-white/30 transition-colors" />
         </div>
 
         {/* Right: Visual Stage + State Inspector */}

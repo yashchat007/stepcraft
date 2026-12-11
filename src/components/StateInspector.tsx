@@ -1,6 +1,6 @@
 import { Pin, PinOff } from 'lucide-react';
 import type { TraceStep, TrackedVar } from '../../shared/types.js';
-import { getPointerStyle, isIntegerVar } from '../lib/heuristics.js';
+import { isIntegerVar } from '../lib/heuristics.js';
 
 interface StateInspectorProps {
   step: TraceStep | null;
@@ -10,9 +10,6 @@ interface StateInspectorProps {
   returnValue: { type: string; value: unknown } | null;
   stdout: string;
   isLastStep: boolean;
-  truncated: boolean;
-  truncatedReason?: 'step_limit' | 'timeout';
-  maxSteps: number;
 }
 
 function formatScalarValue(v: TrackedVar): string {
@@ -53,9 +50,6 @@ export function StateInspector({
   returnValue,
   stdout,
   isLastStep,
-  truncated,
-  truncatedReason,
-  maxSteps,
 }: StateInspectorProps) {
   const scalarVars = (step?.vars ?? []).filter(
     (v) =>
@@ -72,86 +66,53 @@ export function StateInspector({
   const changedSet = new Set(step?.changedVars ?? []);
 
   return (
-    <div className="bg-white border border-[#E4E7EC] rounded-xl shadow-[0_1px_2px_rgba(16,24,40,0.04)] overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-[#F2F4F7] flex items-center justify-between bg-[#FCFCFD]">
-        <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#667085]">
-          State Inspector
-        </span>
-        <span className="tabular-mono text-[11px] text-[#98A2B3]">
-          {scalarVars.length} {scalarVars.length === 1 ? 'variable' : 'variables'}
-        </span>
-      </div>
-
+    <div className="border-t border-white/[0.07] pt-4 space-y-3">
+      {/* Borderless Horizontal Inline Typographic Telemetry Strip */}
       {scalarVars.length === 0 ? (
-        <div className="px-4 py-5 text-center text-[12.5px] text-[#98A2B3]">
+        <div className="text-[12px] text-[#52525B] tabular-mono">
           No scalar variables in active scope yet.
         </div>
       ) : (
-        <div className="divide-y divide-[#F2F4F7]">
+        <div className="flex flex-wrap items-center gap-y-2">
           {scalarVars.map((v, idx) => {
             const changed = changedSet.has(v.name);
             const prev = step?.prevScalars[v.name];
             const canPin = has1DArray && isIntegerVar(v);
             const pinned = Boolean(isEffectivePointer[v.name]);
-            const ptrStyle = getPointerStyle(v.name, idx);
 
             return (
-              <div
-                key={v.name}
-                className={`px-4 py-2 flex items-center justify-between gap-3 transition-colors ${
-                  changed ? 'bg-[#EFF6FF]/60' : 'hover:bg-[#F9FAFB]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {pinned ? (
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: ptrStyle.dot }}
-                      title="Attached as array pointer"
-                    />
-                  ) : (
-                    <span className="w-2 h-2 rounded-full shrink-0 bg-[#E4E7EC]" />
-                  )}
-                  <span className="tabular-mono text-[12.5px] font-semibold text-[#111827] truncate">
-                    {v.name}
-                  </span>
-                  <span className="tabular-mono text-[10.5px] text-[#98A2B3] shrink-0">
-                    {v.type}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2.5 shrink-0">
+              <div key={v.name} className="flex items-center">
+                {idx > 0 && (
+                  <span className="mx-3 h-3.5 w-px bg-white/[0.1] select-none" aria-hidden="true" />
+                )}
+                <div className="flex items-center gap-1.5 tabular-mono text-[12.5px]">
+                  <span className="text-[#71717A]">{v.name}</span>
+                  <span className="text-[#52525B]">=</span>
                   {changed && prev !== undefined && (
-                    <span className="tabular-mono text-[11px] text-[#98A2B3] line-through">
-                      {String(prev)}
-                    </span>
+                    <>
+                      <span className="text-[#52525B] line-through">{String(prev)}</span>
+                      <span className="text-[#71717A]">→</span>
+                    </>
                   )}
                   <span
-                    className={`tabular-mono text-[13px] font-semibold px-2 py-0.5 rounded ${
-                      changed
-                        ? 'bg-[#DBEAFE] text-[#1D4ED8]'
-                        : 'bg-[#F7F8FA] text-[#111827]'
+                    className={`font-semibold ${
+                      changed ? 'text-white underline decoration-white/30 underline-offset-4' : 'text-[#E4E4E7]'
                     }`}
                   >
                     {formatScalarValue(v)}
                   </span>
-
                   {canPin && (
                     <button
                       type="button"
                       onClick={() => onTogglePointer(v.name, pinned)}
                       title={pinned ? `Unpin ${v.name} from array` : `Pin ${v.name} as array pointer`}
-                      className={`p-1 rounded-md border text-[11px] flex items-center gap-1 transition-colors cursor-pointer ${
+                      className={`ml-0.5 p-0.5 rounded transition-colors cursor-pointer ${
                         pinned
-                          ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8] hover:bg-[#DBEAFE]'
-                          : 'bg-white border-[#E4E7EC] text-[#667085] hover:text-[#111827] hover:border-[#D0D5DD]'
+                          ? 'text-white hover:text-[#A1A1AA]'
+                          : 'text-[#52525B] hover:text-[#A1A1AA]'
                       }`}
                     >
-                      {pinned ? (
-                        <Pin className="w-3 h-3" />
-                      ) : (
-                        <PinOff className="w-3 h-3" />
-                      )}
+                      {pinned ? <Pin className="w-3 h-3" /> : <PinOff className="w-3 h-3" />}
                     </button>
                   )}
                 </div>
@@ -161,36 +122,28 @@ export function StateInspector({
         </div>
       )}
 
-      {/* Return value / Stdout / Truncation footer */}
-      {(isLastStep && returnValue) || stdout.trim() || truncated ? (
-        <div className="border-t border-[#E4E7EC] bg-[#FCFCFD] px-4 py-2.5 space-y-1.5">
+      {/* Return Value & Stdout inline readout */}
+      {((isLastStep && returnValue) || stdout.trim()) && (
+        <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-white/[0.06] text-[12px]">
           {isLastStep && returnValue && (
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="font-medium text-[#047857]">Return Value</span>
-              <span className="tabular-mono font-semibold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2 py-0.5 rounded">
+            <div className="flex items-center gap-2 tabular-mono">
+              <span className="text-[#71717A]">return</span>
+              <span className="font-semibold text-[#A7F3D0] bg-[#0F1F18] border border-[#34D399]/40 px-2 py-0.5 rounded">
                 {formatReturnVal(returnValue)}
               </span>
             </div>
           )}
 
           {stdout.trim() && (
-            <div className="text-[11.5px]">
-              <span className="font-medium text-[#667085] block mb-1">Stdout</span>
-              <pre className="tabular-mono text-[11.5px] bg-[#F7F8FA] border border-[#E4E7EC] rounded px-2.5 py-1.5 text-[#111827] whitespace-pre-wrap max-h-20 overflow-y-auto">
+            <div className="flex items-center gap-2 tabular-mono">
+              <span className="text-[#71717A]">stdout</span>
+              <span className="text-[#E4E4E7] bg-[#121214] border border-white/[0.08] px-2 py-0.5 rounded">
                 {stdout.trimEnd()}
-              </pre>
-            </div>
-          )}
-
-          {truncated && (
-            <div className="text-[11px] text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded px-2.5 py-1">
-              {truncatedReason === 'step_limit'
-                ? `Execution stopped at ${maxSteps}-step safety cap.`
-                : 'Execution hit safety timeout.'}
+              </span>
             </div>
           )}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

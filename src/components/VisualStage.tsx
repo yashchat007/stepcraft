@@ -61,7 +61,6 @@ export function VisualStage({
   const vars = currentStep?.vars ?? [];
   const changedSet = new Set(currentStep?.changedVars ?? []);
 
-  // Build ordered 1D stage items: primary strings & normal vectors (<=32) first, large lookup tables after
   const stringVars = vars.filter(isStringArrayVar);
   const vectorVars = vars.filter(is1DVectorVar);
   const primaryVectors = vectorVars.filter((v) => v.value.length <= 32);
@@ -97,91 +96,85 @@ export function VisualStage({
   const narration = narrateStep(currentStep, activeLineSnippet);
 
   return (
-    <div className="h-full flex flex-col bg-[#F7F8FA] overflow-hidden">
-      {/* Stage Top Status Strip */}
-      <div className="h-9 shrink-0 px-4 border-b border-[#E4E7EC] bg-white/80 backdrop-blur-xs flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#667085] shrink-0">
+    <div className="h-full flex flex-col bg-black overflow-hidden">
+      {/* Quiet Single-Line Narration Header */}
+      <div className="h-9 shrink-0 px-5 border-b border-white/[0.07] bg-black flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#71717A] shrink-0">
             Visual Stage
           </span>
-          {currentStep && (
+          {currentStep && narration && (
             <>
-              <span className="text-[#D0D5DD]">·</span>
-              <span className="tabular-mono text-[11.5px] font-medium text-[#111827] shrink-0">
-                {currentStep.fn}()
+              <span className="text-white/15">·</span>
+              <span className="text-[12px] text-[#E4E4E7] truncate">
+                <span className="tabular-mono text-[#71717A] mr-1.5">
+                  Step {currentStep.step}
+                </span>
+                {narration}
               </span>
-              {activeLineSnippet && (
-                <code className="tabular-mono text-[11.5px] text-[#667085] bg-[#F7F8FA] border border-[#E4E7EC] px-2 py-0.5 rounded truncate max-w-[380px]">
-                  {activeLineSnippet}
-                </code>
-              )}
             </>
           )}
         </div>
 
         {trace?.entryPoint && (
-          <span className="hidden lg:inline-block tabular-mono text-[11px] text-[#98A2B3] shrink-0">
+          <span className="hidden lg:inline-block tabular-mono text-[11px] text-[#52525B] shrink-0">
             {trace.entryPoint}
           </span>
         )}
       </div>
 
-      {/* Plain-English Step Narration Strip */}
-      {narration && (
-        <div className="shrink-0 px-4 py-2 border-b border-[#E4E7EC] bg-[#FFFFFF] flex items-center gap-2 text-[12.5px] text-[#344054]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0" />
-          <span className="font-medium truncate">{narration}</span>
-        </div>
-      )}
-
-      {/* Main Scrollable Canvas (padded at bottom for floating PlaybackDock) */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 pb-24">
+      {/* Open Floating #000000 Canvas (generous bottom padding for PlaybackDock) */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6 pb-28">
         {isRunning && !currentStep ? (
-          <div className="h-full flex flex-col items-center justify-center text-[#667085] gap-2">
-            <div className="w-5 h-5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
-            <span className="text-[13px] font-medium">Compiling & tracing C++…</span>
+          <div className="h-full flex flex-col items-center justify-center text-[#71717A] gap-2.5">
+            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            <span className="text-[12.5px] font-medium">Compiling & tracing C++…</span>
           </div>
         ) : !trace ? (
           <div className="h-full flex flex-col items-center justify-center text-center max-w-sm mx-auto gap-2">
-            <Terminal className="w-7 h-7 text-[#98A2B3]" />
-            <p className="text-[13.5px] font-medium text-[#344054]">
+            <Terminal className="w-6 h-6 text-[#52525B]" />
+            <p className="text-[13px] font-medium text-[#A1A1AA]">
               Ready to trace C++ execution
             </p>
-            <p className="text-[12px] text-[#667085]">
+            <p className="text-[12px] text-[#52525B]">
               Pick a preset or paste LeetCode-style C++ code and press Run.
             </p>
           </div>
         ) : !trace.ok && steps.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto gap-2">
-            <div className="bg-white border border-[#FECACA] rounded-xl p-5 shadow-xs">
-              <p className="text-[13px] font-semibold text-[#B91C1C]">
-                Execution halted before first step
+            <div className="border border-red-500/25 bg-[#120A0B] rounded-lg px-5 py-4">
+              <p className="text-[13px] font-semibold text-red-300">
+                {trace.error?.stage === 'input'
+                  ? 'Invalid Test Input'
+                  : 'Execution halted before first step'}
               </p>
-              <p className="text-[12px] text-[#667085] mt-1">
-                Inspect the diagnostic message in the C++ Source panel on the left.
+              <p className="text-[12px] text-[#A1A1AA] mt-1">
+                {trace.error?.stage === 'input'
+                  ? trace.error.message
+                  : 'Inspect the diagnostic message in the C++ Source panel on the left.'}
               </p>
             </div>
           </div>
         ) : (
-          <div className="max-w-4xl mx-auto space-y-4">
+          <div className="max-w-3xl mx-auto space-y-6">
             {/* Execution Summary Banner (on final step or truncated) */}
             {(isLastStep || trace.truncated) && (
               <div
-                className={`rounded-xl border px-4 py-2.5 flex items-center gap-2.5 text-[12.5px] ${
+                className={`rounded-md border px-3.5 py-2 flex items-center gap-2 text-[12px] ${
                   trace.truncated
-                    ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
-                    : 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                    ? 'bg-[#17130A] border-amber-500/30 text-amber-200'
+                    : 'bg-[#0C1712] border-[#34D399]/30 text-[#A7F3D0]'
                 }`}
               >
                 {trace.truncated ? (
-                  <Info className="w-4 h-4 shrink-0 text-[#D97706]" />
+                  <Info className="w-3.5 h-3.5 shrink-0 text-amber-400" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-[#059669]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#34D399]" />
                 )}
                 <span>
                   {trace.truncated
-                    ? `Analyzed ${steps.length} steps (safety cap reached). Use a shorter input or scrub steps 1–${steps.length} below.`
-                    : `Execution completed cleanly in ${steps.length} steps.`}
+                    ? `Analyzed ${steps.length} steps (safety cap reached). Shorten your input or scrub steps 1–${steps.length} below.`
+                    : `Completed in ${steps.length} steps.`}
                 </span>
               </div>
             )}
@@ -212,7 +205,7 @@ export function VisualStage({
 
             {/* 2D Grids */}
             {grids2D.length > 0 && (
-              <div className="flex flex-wrap items-start gap-4">
+              <div className="flex flex-wrap items-start gap-6">
                 {grids2D.map((g) => (
                   <Grid2DView
                     key={g.name}
@@ -240,7 +233,7 @@ export function VisualStage({
               />
             ))}
 
-            {/* State Inspector Table */}
+            {/* Borderless Horizontal Inline Telemetry Strip */}
             <StateInspector
               step={currentStep}
               has1DArray={primary1DItems.length > 0}
@@ -249,9 +242,6 @@ export function VisualStage({
               returnValue={trace.returnValue}
               stdout={trace.stdout}
               isLastStep={isLastStep}
-              truncated={trace.truncated}
-              truncatedReason={trace.truncatedReason}
-              maxSteps={trace.maxSteps}
             />
           </div>
         )}

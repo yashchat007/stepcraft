@@ -15,7 +15,6 @@ const CELL_GAP = 6;
 const STRIDE = CELL_WIDTH + CELL_GAP;
 
 function renderCompactLookupTable(name: string, values: unknown[], reads: number[], writes: number[]) {
-  // Detect dominant default value (usually 0 or -1)
   let zeroCount = 0;
   let negOneCount = 0;
   for (const v of values) {
@@ -35,21 +34,21 @@ function renderCompactLookupTable(name: string, values: unknown[], reads: number
   }
 
   return (
-    <div className="bg-white border border-[#E4E7EC] rounded-xl px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="py-2 border-t border-white/[0.06]">
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2">
-          <span className="tabular-mono text-[12.5px] font-semibold text-[#111827]">{name}</span>
-          <span className="tabular-mono text-[11px] text-[#667085] bg-[#F7F8FA] border border-[#E4E7EC] px-1.5 py-0.5 rounded">
+          <span className="tabular-mono text-[12px] font-medium text-[#A1A1AA]">{name}</span>
+          <span className="tabular-mono text-[10.5px] text-[#52525B]">
             lookup[{values.length}] · default {defaultVal}
           </span>
         </div>
-        <span className="tabular-mono text-[11px] text-[#98A2B3]">
+        <span className="tabular-mono text-[10.5px] text-[#52525B]">
           {activeEntries.length} active
         </span>
       </div>
       {activeEntries.length === 0 ? (
-        <div className="text-[12px] text-[#98A2B3] tabular-mono">
-          All {values.length} entries are {defaultVal}
+        <div className="text-[11.5px] text-[#52525B] tabular-mono">
+          all {values.length} entries = {defaultVal}
         </div>
       ) : (
         <div className="flex flex-wrap gap-1.5">
@@ -61,21 +60,21 @@ function renderCompactLookupTable(name: string, values: unknown[], reads: number
                 ? `'${String.fromCharCode(idx)}'`
                 : `[${idx}]`;
             const pillClass = isWrite
-              ? 'bg-[#ECFDF5] border-[#059669] text-[#065F46]'
+              ? 'bg-[#0F1F18] border-[#34D399]/50 text-[#A7F3D0]'
               : isRead
-                ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF]'
-                : 'bg-[#F7F8FA] border-[#E4E7EC] text-[#344054]';
+                ? 'bg-[#18181B] border-white/30 text-white'
+                : 'bg-[#121214] border-white/[0.08] text-[#A1A1AA]';
             return (
               <span
                 key={idx}
-                className={`tabular-mono text-[11.5px] px-2 py-0.5 rounded-md border font-medium ${pillClass}`}
+                className={`tabular-mono text-[11px] px-2 py-0.5 rounded border ${pillClass}`}
               >
-                {label}: <strong className="font-semibold">{String(val)}</strong>
+                {label}: <strong className="font-semibold text-white">{String(val)}</strong>
               </span>
             );
           })}
           {activeEntries.length > 24 && (
-            <span className="tabular-mono text-[11px] text-[#98A2B3] self-center">
+            <span className="tabular-mono text-[11px] text-[#52525B] self-center">
               +{activeEntries.length - 24} more
             </span>
           )}
@@ -94,17 +93,16 @@ export function Array1DView({
   reads,
   writes,
 }: Array1DViewProps) {
-  // Collapse large helper lookup tables (e.g. hash[256]) into compact active-entries view
   if (!isString && values.length > 32) {
     return renderCompactLookupTable(name, values, reads, writes);
   }
+
   const readSet = new Set(reads);
   const writeSet = new Set(writes);
 
   const inBoundsPointers = pointers.filter((p) => p.inBounds);
   const outOfBoundsPointers = pointers.filter((p) => !p.inBounds);
 
-  // Compute collision stacking levels per index so badges never overlap
   const stackLevelByName = new Map<string, number>();
   const countAtIndex = new Map<number, number>();
   for (const p of inBoundsPointers) {
@@ -113,59 +111,92 @@ export function Array1DView({
     countAtIndex.set(p.value, level + 1);
   }
   const maxStack = Math.max(1, ...Array.from(countAtIndex.values()));
-  const trackHeight = inBoundsPointers.length > 0 ? maxStack * 28 + 10 : 12;
+  const trackHeight = inBoundsPointers.length > 0 ? maxStack * 28 + 12 : 12;
 
-  const totalWidth = values.length > 0 ? values.length * CELL_WIDTH + (values.length - 1) * CELL_GAP : 0;
+  const totalWidth =
+    values.length > 0 ? values.length * CELL_WIDTH + (values.length - 1) * CELL_GAP : 0;
+
+  // Thin neutral comparison bracket when exactly 2 distinct indices are read on this step
+  const sortedReads = [...reads].filter((i) => i >= 0 && i < values.length).sort((a, b) => a - b);
+  const showBracket = sortedReads.length === 2 && sortedReads[0] !== sortedReads[1];
+  const bracketLeftX = showBracket ? sortedReads[0] * STRIDE + CELL_WIDTH / 2 : 0;
+  const bracketRightX = showBracket ? sortedReads[1] * STRIDE + CELL_WIDTH / 2 : 0;
+  const bracketLabel = showBracket
+    ? isString
+      ? `'${String(values[sortedReads[0]])}' · '${String(values[sortedReads[1]])}'`
+      : `${String(values[sortedReads[0]])} · ${String(values[sortedReads[1]])}`
+    : '';
 
   return (
-    <div className="bg-white border border-[#E4E7EC] rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      {/* Array Header */}
-      <div className="flex items-center justify-between mb-3 gap-3">
-        <div className="flex items-center gap-2">
-          <span className="tabular-mono text-[13px] font-semibold text-[#111827]">{name}</span>
-          <span className="tabular-mono text-[11px] text-[#667085] bg-[#F7F8FA] border border-[#E4E7EC] px-1.5 py-0.5 rounded">
-            {isString ? `string · len ${values.length}` : `len ${values.length}`}
+    <div className="py-2">
+      {/* Minimal Open Header */}
+      <div className="flex items-center justify-between mb-4 gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="tabular-mono text-[13px] font-semibold text-white">{name}</span>
+          <span className="tabular-mono text-[11px] text-[#71717A]">
+            {isString ? `string · ${values.length}` : `len ${values.length}`}
           </span>
           {windowRange && (
-            <span className="tabular-mono text-[11px] font-medium text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded">
+            <span className="tabular-mono text-[11px] text-[#A1A1AA] bg-[#121214] border border-white/[0.08] px-2 py-0.5 rounded">
               window [{windowRange.start}..{windowRange.end}]
             </span>
           )}
         </div>
 
-        {/* Legend for reads / writes */}
-        <div className="flex items-center gap-3 text-[11px] text-[#667085]">
+        <div className="flex items-center gap-3 text-[11px] text-[#71717A]">
           {reads.length > 0 && (
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-white/70" />
               read
             </span>
           )}
           {writes.length > 0 && (
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#059669]" />
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
               write
             </span>
           )}
         </div>
       </div>
 
-      {/* Horizontal Scrollable Cells + Animated Pointer Track */}
+      {/* Horizontal Scrollable Cells + Comparison Bracket + Animated Pointer Track */}
       <div className="overflow-x-auto pb-1">
         {values.length === 0 ? (
-          <div className="py-4 text-center text-[12.5px] text-[#98A2B3] tabular-mono">
-            [ empty ]
-          </div>
+          <div className="py-4 text-center text-[12px] text-[#52525B] tabular-mono">[ empty ]</div>
         ) : (
           <div className="inline-block min-w-full">
             <div className="relative mx-auto" style={{ width: `${totalWidth}px` }}>
-              {/* Active Window Subtle Highlight Bar */}
+              {/* Thin Neutral Comparison Bracket */}
+              {showBracket && (
+                <div className="relative h-7 mb-1 pointer-events-none">
+                  <div
+                    className="absolute bottom-0 border-t border-l border-r border-white/25 rounded-t-sm h-2.5"
+                    style={{
+                      left: `${bracketLeftX}px`,
+                      width: `${bracketRightX - bracketLeftX}px`,
+                    }}
+                  />
+                  <span
+                    className="absolute top-0 -translate-x-1/2 tabular-mono text-[10.5px] text-[#A1A1AA] bg-black px-1.5 whitespace-nowrap"
+                    style={{ left: `${(bracketLeftX + bracketRightX) / 2}px` }}
+                  >
+                    {bracketLabel}
+                  </span>
+                </div>
+              )}
+
+              {/* Active Window Subtle Highlight Band */}
               {windowRange && (
                 <div
-                  className="absolute top-[20px] h-[52px] rounded-lg bg-[#2563EB]/[0.04] border border-[#2563EB]/20 pointer-events-none transition-all duration-200"
+                  className="absolute h-[52px] rounded-lg bg-white/[0.03] border border-white/[0.14] pointer-events-none transition-all duration-200"
                   style={{
+                    top: `${showBracket ? 52 : 20}px`,
                     left: `${windowRange.start * STRIDE - 3}px`,
-                    width: `${(windowRange.end - windowRange.start + 1) * CELL_WIDTH + (windowRange.end - windowRange.start) * CELL_GAP + 6}px`,
+                    width: `${
+                      (windowRange.end - windowRange.start + 1) * CELL_WIDTH +
+                      (windowRange.end - windowRange.start) * CELL_GAP +
+                      6
+                    }px`,
                   }}
                 />
               )}
@@ -178,16 +209,13 @@ export function Array1DView({
                   const inWindow =
                     windowRange !== null && idx >= windowRange.start && idx <= windowRange.end;
 
-                  let cellClasses =
-                    'bg-white border-[#D0D5DD] text-[#111827]';
+                  let cellClasses = 'bg-[#121214] border-white/[0.08] text-[#E4E4E7]';
                   if (isWrite) {
-                    cellClasses =
-                      'bg-[#ECFDF5] border-[#059669] text-[#065F46] ring-2 ring-[#059669]/15';
+                    cellClasses = 'bg-[#0F1F18] border-[#34D399]/70 text-[#A7F3D0]';
                   } else if (isRead) {
-                    cellClasses =
-                      'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF] ring-2 ring-[#2563EB]/15';
+                    cellClasses = 'bg-[#1A1A1E] border-white/45 text-white';
                   } else if (inWindow) {
-                    cellClasses = 'bg-[#F8FAFC] border-[#93C5FD] text-[#111827]';
+                    cellClasses = 'bg-[#16161A] border-white/[0.16] text-white';
                   }
 
                   return (
@@ -198,13 +226,13 @@ export function Array1DView({
                     >
                       <span
                         className={`tabular-mono text-[10.5px] leading-none mb-1.5 select-none ${
-                          isRead || isWrite ? 'text-[#2563EB] font-semibold' : 'text-[#98A2B3]'
+                          isRead || isWrite ? 'text-white font-semibold' : 'text-[#52525B]'
                         }`}
                       >
                         {idx}
                       </span>
                       <div
-                        className={`w-full h-[46px] rounded-lg border flex items-center justify-center tabular-mono text-[14px] font-semibold transition-colors duration-150 ${cellClasses}`}
+                        className={`w-full h-[46px] rounded-md border flex items-center justify-center tabular-mono text-[14px] font-semibold transition-colors duration-150 ${cellClasses}`}
                       >
                         {String(val)}
                       </div>
@@ -213,9 +241,9 @@ export function Array1DView({
                 })}
               </div>
 
-              {/* Smooth Animated Pointer Track */}
+              {/* Smooth Animated Solid-White Pointer Track */}
               <div
-                className="relative mt-1.5 transition-[height] duration-200"
+                className="relative mt-2 transition-[height] duration-200"
                 style={{ height: `${trackHeight}px` }}
               >
                 {inBoundsPointers.map((p) => {
@@ -234,18 +262,9 @@ export function Array1DView({
                     >
                       <div className="flex flex-col items-center">
                         {level === 0 && (
-                          <div
-                            className="w-0 h-0 border-l-[4px] border-r-[4px] border-b-[5px] border-l-transparent border-r-transparent -mb-px"
-                            style={{ borderBottomColor: p.style.bg }}
-                          />
+                          <div className="w-0 h-0 border-l-[4px] border-r-[4px] border-b-[5px] border-l-transparent border-r-transparent border-b-white -mb-px" />
                         )}
-                        <span
-                          className="tabular-mono text-[11px] font-semibold px-2 py-0.5 rounded-full shadow-xs whitespace-nowrap leading-tight"
-                          style={{
-                            backgroundColor: p.style.bg,
-                            color: p.style.text,
-                          }}
-                        >
+                        <span className="tabular-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-black whitespace-nowrap leading-tight">
                           {p.name}={p.value}
                         </span>
                       </div>
@@ -257,19 +276,14 @@ export function Array1DView({
 
             {/* Out-of-bounds docked pointer badges */}
             {outOfBoundsPointers.length > 0 && (
-              <div className="mt-2 pt-2 border-t border-dashed border-[#E4E7EC] flex flex-wrap items-center gap-1.5">
-                <span className="text-[10.5px] uppercase tracking-wider text-[#98A2B3] mr-1">
+              <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5">
+                <span className="text-[10.5px] uppercase tracking-wider text-[#52525B] mr-1">
                   Out of bounds:
                 </span>
                 {outOfBoundsPointers.map((p) => (
                   <span
                     key={p.name}
-                    className="tabular-mono text-[11px] font-medium px-2 py-0.5 rounded-full border"
-                    style={{
-                      backgroundColor: p.style.softBg,
-                      color: p.style.bg,
-                      borderColor: p.style.border + '40',
-                    }}
+                    className="tabular-mono text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#121214] border border-white/[0.12] text-[#A1A1AA]"
                   >
                     {p.name} = {p.value}
                   </span>

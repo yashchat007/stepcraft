@@ -24,25 +24,25 @@ export function Grid2DView({
   const writeKeys = new Set(writes.map((pt) => `${pt.r}:${pt.c}`));
 
   return (
-    <div className="bg-white border border-[#E4E7EC] rounded-xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] inline-block max-w-full">
+    <div className="inline-block max-w-full py-1">
       <div className="flex items-center justify-between gap-4 mb-3">
         <div className="flex items-center gap-2">
-          <span className="tabular-mono text-[13px] font-semibold text-[#111827]">{name}</span>
-          <span className="tabular-mono text-[11px] text-[#667085] bg-[#F7F8FA] border border-[#E4E7EC] px-1.5 py-0.5 rounded">
+          <span className="tabular-mono text-[13px] font-semibold text-white">{name}</span>
+          <span className="tabular-mono text-[11px] text-[#71717A]">
             {rows}×{cols}
           </span>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] text-[#667085]">
+        <div className="flex items-center gap-3 text-[11px] text-[#71717A]">
           {reads.length > 0 && (
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-white/70" />
               read
             </span>
           )}
           {writes.length > 0 && (
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#059669]" />
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
               write
             </span>
           )}
@@ -51,7 +51,7 @@ export function Grid2DView({
 
       <div className="overflow-x-auto">
         {rows === 0 ? (
-          <div className="py-4 text-center text-[12.5px] text-[#98A2B3] tabular-mono">
+          <div className="py-4 text-center text-[12px] text-[#52525B] tabular-mono">
             [ empty matrix ]
           </div>
         ) : (
@@ -65,7 +65,7 @@ export function Grid2DView({
                     <th
                       key={c}
                       className={`tabular-mono text-[10.5px] font-medium pb-0.5 select-none ${
-                        isColActive ? 'text-[#2563EB] font-semibold' : 'text-[#98A2B3]'
+                        isColActive ? 'text-white font-semibold' : 'text-[#52525B]'
                       }`}
                     >
                       {c}
@@ -81,7 +81,7 @@ export function Grid2DView({
                   <tr key={r}>
                     <td
                       className={`tabular-mono text-[10.5px] pr-1.5 text-right select-none ${
-                        isRowActive ? 'text-[#2563EB] font-semibold' : 'text-[#98A2B3]'
+                        isRowActive ? 'text-white font-semibold' : 'text-[#52525B]'
                       }`}
                     >
                       {r}
@@ -93,15 +93,13 @@ export function Grid2DView({
                       const isRead = readKeys.has(key);
                       const isCrosshair = isRowActive && activeCol === c;
 
-                      let cellClass = 'bg-[#FCFCFD] border-[#E4E7EC] text-[#111827]';
+                      let cellClass = 'bg-[#121214] border-white/[0.08] text-[#E4E4E7]';
                       if (isWrite) {
-                        cellClass =
-                          'bg-[#ECFDF5] border-[#059669] text-[#065F46] ring-2 ring-[#059669]/15';
+                        cellClass = 'bg-[#0F1F18] border-[#34D399]/70 text-[#A7F3D0]';
                       } else if (isRead) {
-                        cellClass =
-                          'bg-[#EFF6FF] border-[#2563EB] text-[#1E40AF] ring-2 ring-[#2563EB]/15';
+                        cellClass = 'bg-[#1A1A1E] border-white/45 text-white';
                       } else if (isCrosshair) {
-                        cellClass = 'bg-[#F8FAFC] border-[#93C5FD] text-[#111827]';
+                        cellClass = 'bg-[#16161A] border-white/25 text-white';
                       }
 
                       return (

@@ -65,68 +65,74 @@ const highlightField = StateField.define<{
   provide: (f) => EditorView.decorations.from(f, (v) => v.decos),
 });
 
-const swissHighlightStyle = HighlightStyle.define([
-  { tag: tags.keyword, color: '#2563EB', fontWeight: '500' },
-  { tag: [tags.typeName, tags.standard(tags.typeName)], color: '#0F766E' },
-  { tag: [tags.number, tags.bool], color: '#C2410C' },
-  { tag: [tags.string, tags.character], color: '#047857' },
-  { tag: tags.comment, color: '#98A2B3', fontStyle: 'italic' },
-  { tag: tags.function(tags.variableName), color: '#1D4ED8' },
-  { tag: tags.className, color: '#6D28D9', fontWeight: '600' },
-  { tag: tags.operator, color: '#475467' },
-  { tag: tags.meta, color: '#7C3AED' },
+const obsidianHighlightStyle = HighlightStyle.define([
+  { tag: tags.keyword, color: '#94A3B8', fontWeight: '500' },
+  { tag: [tags.typeName, tags.standard(tags.typeName)], color: '#A1A1AA' },
+  { tag: [tags.number, tags.bool], color: '#93C5FD' },
+  { tag: [tags.string, tags.character], color: '#A3B8A8' },
+  { tag: tags.comment, color: '#52525B', fontStyle: 'italic' },
+  { tag: tags.function(tags.variableName), color: '#FFFFFF' },
+  { tag: tags.className, color: '#CBD5E1', fontWeight: '600' },
+  { tag: tags.operator, color: '#71717A' },
+  { tag: tags.meta, color: '#94A3B8' },
 ]);
 
-const swissTheme = EditorView.theme({
-  '&': {
-    height: '100%',
-    backgroundColor: '#FFFFFF',
-    color: '#111827',
-    fontSize: '13px',
-    fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+const obsidianTheme = EditorView.theme(
+  {
+    '&': {
+      height: '100%',
+      backgroundColor: '#000000',
+      color: '#E4E4E7',
+      fontSize: '13px',
+      fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
+    },
+    '.cm-scroller': {
+      overflow: 'auto',
+      lineHeight: '1.68',
+      paddingTop: '12px',
+      paddingBottom: '88px',
+    },
+    '.cm-content': {
+      caretColor: '#FFFFFF',
+    },
+    '.cm-cursor, .cm-dropCursor': {
+      borderLeftColor: '#FFFFFF',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#000000',
+      color: '#52525B',
+      borderRight: '1px solid rgba(255, 255, 255, 0.05)',
+      paddingRight: '10px',
+      paddingLeft: '8px',
+      userSelect: 'none',
+      fontVariantNumeric: 'tabular-nums',
+    },
+    '.cm-lineNumbers .cm-gutterElement': {
+      minWidth: '28px',
+      fontSize: '11.5px',
+    },
+    '.cm-line': {
+      paddingLeft: '14px',
+      paddingRight: '16px',
+      borderLeft: '2px solid transparent',
+    },
+    '.cm-sc-active-line': {
+      backgroundColor: '#141416',
+      borderLeft: '2px solid #FFFFFF',
+    },
+    '.cm-sc-error-line': {
+      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+      borderLeft: '2px solid #EF4444',
+    },
+    '&.cm-focused': {
+      outline: 'none',
+    },
+    '.cm-selectionBackground, ::selection': {
+      backgroundColor: 'rgba(255, 255, 255, 0.14) !important',
+    },
   },
-  '.cm-scroller': {
-    overflow: 'auto',
-    lineHeight: '1.65',
-    paddingTop: '10px',
-    paddingBottom: '84px',
-  },
-  '.cm-content': {
-    caretColor: '#2563EB',
-  },
-  '.cm-gutters': {
-    backgroundColor: '#FFFFFF',
-    color: '#98A2B3',
-    borderRight: '1px solid #F2F4F7',
-    paddingRight: '8px',
-    paddingLeft: '8px',
-    userSelect: 'none',
-    fontVariantNumeric: 'tabular-nums',
-  },
-  '.cm-lineNumbers .cm-gutterElement': {
-    minWidth: '28px',
-    fontSize: '11.5px',
-  },
-  '.cm-line': {
-    paddingLeft: '12px',
-    paddingRight: '16px',
-    borderLeft: '3px solid transparent',
-  },
-  '.cm-sc-active-line': {
-    backgroundColor: 'rgba(37, 99, 235, 0.08)',
-    borderLeft: '3px solid #2563EB',
-  },
-  '.cm-sc-error-line': {
-    backgroundColor: 'rgba(220, 38, 38, 0.08)',
-    borderLeft: '3px solid #DC2626',
-  },
-  '&.cm-focused': {
-    outline: 'none',
-  },
-  '.cm-selectionBackground, ::selection': {
-    backgroundColor: 'rgba(37, 99, 235, 0.16) !important',
-  },
-});
+  { dark: true }
+);
 
 export function CodeEditor({
   code,
@@ -156,8 +162,8 @@ export function CodeEditor({
         lineNumbers(),
         history(),
         cpp(),
-        syntaxHighlighting(swissHighlightStyle),
-        swissTheme,
+        syntaxHighlighting(obsidianHighlightStyle),
+        obsidianTheme,
         highlightField,
         readOnlyComp.current.of([]),
         keymap.of([
@@ -231,37 +237,38 @@ export function CodeEditor({
   }, [activeLine, errorLine]);
 
   return (
-    <div className="h-full flex flex-col bg-white overflow-hidden">
+    <div className="h-full flex flex-col bg-black overflow-hidden">
       {/* Subtle panel header */}
-      <div className="h-9 shrink-0 px-3.5 border-b border-[#E4E7EC] flex items-center justify-between bg-[#FCFCFD]">
+      <div className="h-9 shrink-0 px-4 border-b border-white/[0.07] flex items-center justify-between bg-black">
         <div className="flex items-center gap-2">
-          <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#667085]">
+          <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#71717A]">
             C++ Source
           </span>
           {activeLine !== null && (
-            <span className="tabular-mono text-[11px] font-medium text-[#2563EB] bg-[#EFF6FF] border border-[#BFDBFE] px-1.5 py-0.5 rounded">
+            <span className="tabular-mono text-[11px] font-medium text-white bg-[#141416] border border-white/[0.1] px-1.5 py-0.5 rounded">
               Ln {activeLine}
             </span>
           )}
         </div>
         <div className="flex items-center gap-2">
           {isStale && (
-            <span className="text-[11px] font-medium text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] px-2 py-0.5 rounded">
-              Edited · Press Run to re-trace
+            <span className="text-[11px] font-medium text-[#A1A1AA] bg-[#141416] border border-white/[0.08] px-2 py-0.5 rounded">
+              Edited · Press Run
             </span>
           )}
         </div>
       </div>
 
-      {/* Inline error banner if compile/runtime error */}
+      {/* Inline error banner if compile/input/runtime error */}
       {error && (
-        <div className="shrink-0 bg-[#FEF2F2] border-b border-[#FECACA] px-3.5 py-2 flex items-start gap-2 text-[12px] text-[#991B1B]">
-          <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626] mt-0.5" />
+        <div className="shrink-0 bg-[#180D0E] border-b border-red-500/25 px-4 py-2.5 flex items-start gap-2.5 text-[12px] text-red-200">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
           <div className="min-w-0 flex-1">
-            <div className="font-semibold uppercase text-[10.5px] tracking-wider text-[#B91C1C]">
-              {error.stage} error{error.line ? ` · Line ${error.line}` : ''}
+            <div className="font-semibold uppercase text-[10.5px] tracking-wider text-red-400">
+              {error.stage === 'input' ? 'Invalid Test Input' : `${error.stage} error`}
+              {error.line ? ` · Line ${error.line}` : ''}
             </div>
-            <pre className="tabular-mono text-[11.5px] whitespace-pre-wrap break-words mt-0.5 leading-snug max-h-24 overflow-y-auto">
+            <pre className="tabular-mono text-[11.5px] whitespace-pre-wrap break-words mt-0.5 leading-snug max-h-24 overflow-y-auto text-red-100/90">
               {error.message}
             </pre>
           </div>
