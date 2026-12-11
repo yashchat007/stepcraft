@@ -83,12 +83,12 @@ export function TopBar({
         <div className="h-3.5 w-px bg-white/[0.08]" />
 
         {/* Preset Selector */}
-        <div className="relative flex items-center min-w-0">
+        <div className="relative flex items-center shrink-0">
           <select
             aria-label="Algorithm Preset"
             value={selectedPresetId}
             onChange={(e) => onSelectPreset(e.target.value)}
-            className="sc-select bg-[#121214] hover:bg-[#18181B] border border-white/[0.08] rounded-md pl-2.5 pr-7 py-1 text-[12.5px] font-medium text-[#E4E4E7] whitespace-nowrap max-w-[160px] md:max-w-none truncate focus:outline-none focus:border-white/30 transition-colors cursor-pointer"
+            className="sc-select bg-[#121214] hover:bg-[#18181B] border border-white/[0.08] rounded-md pl-2.5 pr-7 py-1 text-[12.5px] font-medium text-[#E4E4E7] whitespace-nowrap focus:outline-none focus:border-white/30 transition-colors cursor-pointer"
           >
             {presets.map((p) => (
               <option key={p.id} value={p.id} className="bg-[#121214] text-[#E4E4E7]">

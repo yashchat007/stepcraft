@@ -66,14 +66,31 @@ const highlightField = StateField.define<{
 });
 
 const obsidianHighlightStyle = HighlightStyle.define([
-  { tag: tags.keyword, color: '#94A3B8', fontWeight: '500' },
-  { tag: [tags.typeName, tags.standard(tags.typeName)], color: '#A1A1AA' },
-  { tag: [tags.number, tags.bool], color: '#93C5FD' },
+  { tag: tags.controlKeyword, color: '#A5B4FC', fontWeight: '500' },
+  {
+    tag: [
+      tags.keyword,
+      tags.definitionKeyword,
+      tags.modifier,
+      tags.typeName,
+      tags.standard(tags.typeName),
+      tags.className,
+    ],
+    color: '#94A3B8',
+    fontWeight: '500',
+  },
+  { tag: [tags.number, tags.bool], color: 'rgba(253, 230, 138, 0.85)' },
   { tag: [tags.string, tags.character], color: '#A3B8A8' },
   { tag: tags.comment, color: '#52525B', fontStyle: 'italic' },
-  { tag: tags.function(tags.variableName), color: '#FFFFFF' },
-  { tag: tags.className, color: '#CBD5E1', fontWeight: '600' },
+  {
+    tag: [tags.function(tags.variableName), tags.variableName, tags.propertyName],
+    color: '#F4F4F5',
+  },
   { tag: tags.operator, color: '#71717A' },
+  {
+    tag: [tags.brace, tags.paren, tags.squareBracket, tags.punctuation, tags.separator],
+    color: '#52525B',
+  },
   { tag: tags.meta, color: '#94A3B8' },
 ]);
 

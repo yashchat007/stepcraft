@@ -79,7 +79,11 @@ export function PlaybackDock({
             disabled={disabled}
             title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            className="w-8 h-8 rounded-full bg-white hover:bg-[#E4E4E7] disabled:bg-white/30 text-black flex items-center justify-center transition-colors cursor-pointer"
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 ${
+              isPlaying
+                ? 'bg-[#27272A] hover:bg-[#3F3F46] border border-white/[0.12] text-white'
+                : 'bg-white hover:bg-[#E4E4E7] text-black'
+            }`}
           >
             {isPlaying ? (
               <Pause className="w-3.5 h-3.5 fill-current" />
