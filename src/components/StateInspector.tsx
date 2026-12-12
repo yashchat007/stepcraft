@@ -35,6 +35,12 @@ function formatReturnVal(ret: { type: string; value: unknown }): string {
   if (ret.type === 'ListNode*' && Array.isArray(ret.value)) {
     return ret.value.length > 0 ? ret.value.join(' → ') : 'nullptr';
   }
+  if (ret.type === 'TreeNode*' && typeof ret.value === 'object' && ret.value !== null) {
+    const snap = ret.value as { nodes?: Array<{ val: number }> };
+    if (Array.isArray(snap.nodes)) {
+      return snap.nodes.length > 0 ? `[${snap.nodes.map((n) => n.val).join(', ')}]` : 'nullptr';
+    }
+  }
   if (Array.isArray(ret.value)) {
     return `[${ret.value.map((x) => (Array.isArray(x) ? `[${x.join(', ')}]` : String(x))).join(', ')}]`;
   }

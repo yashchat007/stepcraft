@@ -298,34 +298,55 @@ inline string __sc_dump_val(ListNode* head) {
     return __sc_dump_val(static_cast<const ListNode*>(head));
 }
 
-inline string __sc_dump_val(const TreeNode* root) {
-    if (!root) return "{\"type\":\"TreeNode*\",\"value\":[]}";
-    vector<string> vals;
-    queue<const TreeNode*> q;
-    q.push(root);
-    while (!q.empty() && vals.size() < 63) {
-        const TreeNode* cur = q.front();
-        q.pop();
-        if (cur) {
-            vals.push_back(to_string(cur->val));
-            q.push(cur->left);
-            q.push(cur->right);
-        } else {
-            vals.push_back("null");
+inline string __sc_ptr_id(const void* p) {
+    if (!p) return "null";
+    ostringstream oss;
+    oss << "\"0x" << hex << reinterpret_cast<uintptr_t>(p) << "\"";
+    return oss.str();
+}
+
+inline string __sc_dump_tree_with_active(const TreeNode* fullRoot, const TreeNode* activeNode) {
+    const TreeNode* traverseRoot = fullRoot ? fullRoot : activeNode;
+    string out = "{\"type\":\"TreeNode*\",\"value\":{\"rootId\":";
+    out += __sc_ptr_id(traverseRoot);
+    out += ",\"activeId\":";
+    out += __sc_ptr_id(activeNode);
+    out += ",\"nodes\":[";
+
+    if (traverseRoot) {
+        unordered_set<const TreeNode*> visited;
+        queue<const TreeNode*> q;
+        q.push(traverseRoot);
+        visited.insert(traverseRoot);
+        size_t count = 0;
+        while (!q.empty() && count < 64) {
+            const TreeNode* cur = q.front();
+            q.pop();
+            if (count++) out += ',';
+            out += "{\"id\":" + __sc_ptr_id(cur)
+                + ",\"val\":" + to_string(cur->val)
+                + ",\"left\":" + __sc_ptr_id(cur->left)
+                + ",\"right\":" + __sc_ptr_id(cur->right) + "}";
+            if (cur->left && !visited.count(cur->left)) {
+                visited.insert(cur->left);
+                q.push(cur->left);
+            }
+            if (cur->right && !visited.count(cur->right)) {
+                visited.insert(cur->right);
+                q.push(cur->right);
+            }
         }
     }
-    while (!vals.empty() && vals.back() == "null") vals.pop_back();
-    string out = "{\"type\":\"TreeNode*\",\"value\":[";
-    for (size_t i = 0; i < vals.size(); ++i) {
-        if (i) out += ',';
-        out += vals[i];
-    }
-    out += "]}";
+    out += "]}}";
     return out;
 }
 
+inline string __sc_dump_val(const TreeNode* root) {
+    return __sc_dump_tree_with_active(root, root);
+}
+
 inline string __sc_dump_val(TreeNode* root) {
-    return __sc_dump_val(static_cast<const TreeNode*>(root));
+    return __sc_dump_tree_with_active(root, root);
 }
 
 template <typename T>
@@ -338,6 +359,8 @@ struct __SC_VarEntry {
     const void* ptr;
     string (*dump)(const void*);
     int scopeDepth;
+    bool isTreePtr = false;
+    const TreeNode* (*readTreePtr)(const void*) = nullptr;
 };
 
 struct __SC_Tracer {
@@ -394,7 +417,16 @@ struct __SC_Tracer {
         }
         stepCount++;
 
-        // Deduplicate shadowed variables by keeping the innermost scope entry
+        // Deduplicate shadowed variables by keeping the innermost scope entry,
+        // while preserving the outermost TreeNode* root for recursive tree traversals
+        unordered_map<string, const TreeNode*> outerTreeRoot;
+        for (size_t i = 0; i < vars.size(); ++i) {
+            if (vars[i].isTreePtr && vars[i].readTreePtr && outerTreeRoot.find(vars[i].name) == outerTreeRoot.end()) {
+                const TreeNode* tp = vars[i].readTreePtr(vars[i].ptr);
+                if (tp != nullptr) outerTreeRoot[vars[i].name] = tp;
+            }
+        }
+
         vector<int> activeIndices;
         unordered_map<string, int> seen;
         for (int i = (int)vars.size() - 1; i >= 0; --i) {
@@ -412,7 +444,15 @@ struct __SC_Tracer {
             << ",\"vars\":[";
         for (size_t k = 0; k < activeIndices.size(); ++k) {
             const auto& v = vars[activeIndices[k]];
-            string dumped = v.dump(v.ptr);
+            string dumped;
+            if (v.isTreePtr && v.readTreePtr) {
+                const TreeNode* activeNode = v.readTreePtr(v.ptr);
+                auto it = outerTreeRoot.find(v.name);
+                const TreeNode* fullRoot = (it != outerTreeRoot.end()) ? it->second : activeNode;
+                dumped = __sc_dump_tree_with_active(fullRoot, activeNode);
+            } else {
+                dumped = v.dump(v.ptr);
+            }
             if (k) out << ',';
             // dumped starts with '{', inject "name":"..."
             out << "{\"name\":\"" << __sc_json_escape(v.name) << "\"," << dumped.substr(1);
@@ -451,13 +491,23 @@ struct __SC_Scope {
 template <typename T>
 inline void __sc_reg(const char* name, T& var) {
     auto& t = __SC_Tracer::instance();
+    using Decayed = typename std::decay<T>::type;
+    constexpr bool isTree = std::is_same<Decayed, TreeNode*>::value || std::is_same<Decayed, const TreeNode*>::value;
+    const TreeNode* (*reader)(const void*) = nullptr;
+    if constexpr (isTree) {
+        reader = [](const void* p) -> const TreeNode* {
+            return *static_cast<const Decayed*>(p);
+        };
+    }
     t.vars.push_back(__SC_VarEntry{
         string(name),
         static_cast<const void*>(&var),
         [](const void* p) -> string {
             return __sc_dump_val(*static_cast<const T*>(p));
         },
-        t.depth
+        t.depth,
+        isTree,
+        reader
     });
 }
 
@@ -465,13 +515,23 @@ inline void __sc_reg(const char* name, T& var) {
 template <typename T>
 inline void __sc_reg(const char* name, const T& var) {
     auto& t = __SC_Tracer::instance();
+    using Decayed = typename std::decay<T>::type;
+    constexpr bool isTree = std::is_same<Decayed, TreeNode*>::value || std::is_same<Decayed, const TreeNode*>::value;
+    const TreeNode* (*reader)(const void*) = nullptr;
+    if constexpr (isTree) {
+        reader = [](const void* p) -> const TreeNode* {
+            return *static_cast<const Decayed*>(p);
+        };
+    }
     t.vars.push_back(__SC_VarEntry{
         string(name),
         static_cast<const void*>(&var),
         [](const void* p) -> string {
             return __sc_dump_val(*static_cast<const T*>(p));
         },
-        t.depth
+        t.depth,
+        isTree,
+        reader
     });
 }
 

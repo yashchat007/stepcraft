@@ -11,7 +11,7 @@ import { Array1DView } from './Array1DView.js';
 import { Grid2DView } from './Grid2DView.js';
 import { LinkedListView } from './LinkedListView.js';
 import { StateInspector } from './StateInspector.js';
-import { TreeView } from './TreeView.js';
+import { TreeView, type TreeSnapshot } from './TreeView.js';
 
 interface VisualStageProps {
   code: string;
@@ -47,8 +47,13 @@ function isListNodeVar(v: TrackedVar): v is TrackedVar & { value: number[] } {
   return v.type === 'ListNode*' && Array.isArray(v.value);
 }
 
-function isTreeNodeVar(v: TrackedVar): v is TrackedVar & { value: Array<number | null> } {
-  return v.type === 'TreeNode*' && Array.isArray(v.value);
+function isTreeNodeVar(v: TrackedVar): v is TrackedVar & { value: TreeSnapshot } {
+  return (
+    v.type === 'TreeNode*' &&
+    typeof v.value === 'object' &&
+    v.value !== null &&
+    Array.isArray((v.value as TreeSnapshot).nodes)
+  );
 }
 
 /**
@@ -258,7 +263,7 @@ export function VisualStage({
               <TreeView
                 key={tr.name}
                 name={tr.name}
-                nodes={tr.value}
+                snapshot={tr.value}
                 changed={changedSet.has(tr.name)}
               />
             ))}

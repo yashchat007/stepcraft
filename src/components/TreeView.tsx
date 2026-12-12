@@ -1,90 +1,108 @@
+export interface TreeNodeGraphItem {
+  id: string;
+  val: number;
+  left: string | null;
+  right: string | null;
+}
+
+export interface TreeSnapshot {
+  rootId: string | null;
+  activeId: string | null;
+  nodes: TreeNodeGraphItem[];
+}
+
 interface TreeViewProps {
   name: string;
-  nodes: Array<number | null>;
+  snapshot: TreeSnapshot;
   changed: boolean;
 }
 
 interface PositionedNode {
-  index: number;
+  id: string;
   val: number;
   x: number;
   y: number;
-  parentIdx: number | null;
+  parentId: string | null;
 }
 
-function layoutBinaryTree(nodes: Array<number | null>): {
+function layoutTreeGraph(snapshot: TreeSnapshot): {
   positioned: PositionedNode[];
   width: number;
   height: number;
 } {
-  if (nodes.length === 0 || nodes[0] === null || nodes[0] === undefined) {
+  if (!snapshot.rootId || snapshot.nodes.length === 0) {
     return { positioned: [], width: 0, height: 0 };
   }
 
-  // Reconstruct level-order parent-child relationships (matching LeetCode BFS array format)
-  const children = new Map<number, { left?: number; right?: number }>();
-  const queue: number[] = [0];
-  let idx = 1;
-  while (queue.length > 0 && idx < nodes.length) {
-    const parent = queue.shift()!;
-    const entry: { left?: number; right?: number } = {};
-    if (idx < nodes.length) {
-      if (nodes[idx] !== null && nodes[idx] !== undefined) {
-        entry.left = idx;
-        queue.push(idx);
-      }
-      idx++;
-    }
-    if (idx < nodes.length) {
-      if (nodes[idx] !== null && nodes[idx] !== undefined) {
-        entry.right = idx;
-        queue.push(idx);
-      }
-      idx++;
-    }
-    children.set(parent, entry);
+  const nodeMap = new Map<string, TreeNodeGraphItem>();
+  for (const n of snapshot.nodes) nodeMap.set(n.id, n);
+  if (!nodeMap.has(snapshot.rootId)) {
+    return { positioned: [], width: 0, height: 0 };
   }
 
-  // In-order traversal assigns clean, collision-free horizontal slots
+  // Assign horizontal slots via in-order traversal, reserving a half-slot
+  // when a node has only one child so left children always slant left
+  // and right children always slant right.
   let slot = 0;
   let maxDepth = 0;
-  const coords = new Map<number, { slot: number; depth: number; parentIdx: number | null }>();
+  const coords = new Map<string, { slot: number; depth: number; parentId: string | null }>();
+  const visited = new Set<string>();
 
-  const dfs = (nodeIdx: number, depth: number, parentIdx: number | null) => {
+  const dfs = (id: string, depth: number, parentId: string | null) => {
+    if (visited.has(id)) return;
+    visited.add(id);
+    const node = nodeMap.get(id);
+    if (!node) return;
     maxDepth = Math.max(maxDepth, depth);
-    const ch = children.get(nodeIdx);
-    if (ch?.left !== undefined) dfs(ch.left, depth + 1, nodeIdx);
-    coords.set(nodeIdx, { slot: slot++, depth, parentIdx });
-    if (ch?.right !== undefined) dfs(ch.right, depth + 1, nodeIdx);
-  };
-  dfs(0, 0, null);
 
-  const xStep = 52;
-  const yStep = 58;
-  const padX = 32;
-  const padY = 26;
+    const hasLeft = Boolean(node.left && nodeMap.has(node.left));
+    const hasRight = Boolean(node.right && nodeMap.has(node.right));
+
+    if (hasLeft) {
+      dfs(node.left!, depth + 1, id);
+    } else if (hasRight) {
+      slot += 0.5;
+    }
+
+    coords.set(id, { slot: slot++, depth, parentId });
+
+    if (hasRight) {
+      dfs(node.right!, depth + 1, id);
+    } else if (hasLeft) {
+      slot += 0.5;
+    }
+  };
+
+  dfs(snapshot.rootId, 0, null);
+
+  const xStep = 56;
+  const yStep = 64;
+  const padX = 40;
+  const padY = 38;
 
   const positioned: PositionedNode[] = [];
-  for (const [nodeIdx, pos] of coords.entries()) {
-    const val = nodes[nodeIdx];
-    if (typeof val !== 'number') continue;
+  for (const [id, pos] of coords.entries()) {
+    const node = nodeMap.get(id);
+    if (!node) continue;
     positioned.push({
-      index: nodeIdx,
-      val,
+      id,
+      val: node.val,
       x: padX + pos.slot * xStep,
       y: padY + pos.depth * yStep,
-      parentIdx: pos.parentIdx,
+      parentId: pos.parentId,
     });
   }
 
-  const width = Math.max(120, padX * 2 + Math.max(0, slot - 1) * xStep);
-  const height = padY * 2 + maxDepth * yStep;
+  const maxX = positioned.reduce((m, n) => Math.max(m, n.x), padX);
+  const width = Math.max(160, maxX + padX);
+  const height = padY * 2 + maxDepth * yStep + 8;
   return { positioned, width, height };
 }
 
-export function TreeView({ name, nodes, changed }: TreeViewProps) {
-  const { positioned, width, height } = layoutBinaryTree(nodes);
-  const byIdx = new Map(positioned.map((n) => [n.index, n]));
+export function TreeView({ name, snapshot }: TreeViewProps) {
+  const { positioned, width, height } = layoutTreeGraph(snapshot);
+  const byId = new Map(positioned.map((n) => [n.id, n]));
+  const activeNode = snapshot.activeId ? byId.get(snapshot.activeId) : null;
 
   return (
     <div className="py-1.5">
@@ -95,9 +113,14 @@ export function TreeView({ name, nodes, changed }: TreeViewProps) {
             TreeNode* · {positioned.length} {positioned.length === 1 ? 'node' : 'nodes'}
           </span>
         </div>
-        {changed && (
-          <span className="tabular-mono text-[10.5px] font-medium text-white bg-[#18181B] border border-white/20 px-2 py-0.5 rounded">
-            active
+
+        {activeNode ? (
+          <span className="tabular-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-black">
+            {name} = {activeNode.val}
+          </span>
+        ) : (
+          <span className="tabular-mono text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#121214] border border-white/[0.12] text-[#A1A1AA]">
+            {name} = nullptr
           </span>
         )}
       </div>
@@ -116,43 +139,70 @@ export function TreeView({ name, nodes, changed }: TreeViewProps) {
           >
             {/* Edges */}
             {positioned.map((node) => {
-              if (node.parentIdx === null) return null;
-              const parent = byIdx.get(node.parentIdx);
+              if (!node.parentId) return null;
+              const parent = byId.get(node.parentId);
               if (!parent) return null;
+              const isActiveEdge = node.id === snapshot.activeId;
               return (
                 <line
-                  key={`e-${node.index}`}
+                  key={`e-${node.id}`}
                   x1={parent.x}
                   y1={parent.y}
                   x2={node.x}
                   y2={node.y}
-                  stroke="rgba(255,255,255,0.18)"
-                  strokeWidth="1.25"
+                  stroke={isActiveEdge ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.18)'}
+                  strokeWidth={isActiveEdge ? '1.75' : '1.25'}
                 />
               );
             })}
 
             {/* Nodes */}
-            {positioned.map((node) => (
-              <g key={`n-${node.index}`} transform={`translate(${node.x}, ${node.y})`}>
-                <circle
-                  r={18}
-                  fill="#121214"
-                  stroke={node.index === 0 ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.16)'}
-                  strokeWidth={1.25}
-                />
-                <text
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fill="#FFFFFF"
-                  fontSize="12.5"
-                  fontWeight="600"
-                  fontFamily="'JetBrains Mono', ui-monospace, monospace"
-                >
-                  {node.val}
-                </text>
-              </g>
-            ))}
+            {positioned.map((node) => {
+              const isActive = node.id === snapshot.activeId;
+              return (
+                <g key={`n-${node.id}`} transform={`translate(${node.x}, ${node.y})`}>
+                  {isActive && (
+                    <g transform="translate(0, -30)">
+                      <rect
+                        x={-22}
+                        y={-9}
+                        width={44}
+                        height={16}
+                        rx={8}
+                        fill="#FFFFFF"
+                      />
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        y={-1}
+                        fill="#000000"
+                        fontSize="9.5"
+                        fontWeight="700"
+                        fontFamily="'JetBrains Mono', ui-monospace, monospace"
+                      >
+                        {name}
+                      </text>
+                    </g>
+                  )}
+                  <circle
+                    r={18}
+                    fill={isActive ? '#FFFFFF' : '#121214'}
+                    stroke={isActive ? '#FFFFFF' : 'rgba(255,255,255,0.2)'}
+                    strokeWidth={isActive ? 1.75 : 1.25}
+                  />
+                  <text
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={isActive ? '#000000' : '#FFFFFF'}
+                    fontSize="12.5"
+                    fontWeight="600"
+                    fontFamily="'JetBrains Mono', ui-monospace, monospace"
+                  >
+                    {node.val}
+                  </text>
+                </g>
+              );
+            })}
           </svg>
         )}
       </div>
