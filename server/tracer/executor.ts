@@ -95,7 +95,7 @@ function runSubprocess(
   });
 }
 
-function mapCompilerDiagnostics(
+export function mapCompilerDiagnostics(
   stderr: string,
   lineMap: number[]
 ): { message: string; firstLine?: number } {
