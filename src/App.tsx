@@ -8,6 +8,7 @@ import {
 import type { TraceResponse } from '../shared/types.js';
 import { CodeEditor } from './components/CodeEditor.tsx';
 import { PlaybackDock } from './components/PlaybackDock.tsx';
+import { SplashIntro } from './components/SplashIntro.tsx';
 import { TopBar } from './components/TopBar.tsx';
 import { VisualStage } from './components/VisualStage.tsx';
 import { runTrace } from './lib/api.ts';
@@ -28,6 +29,7 @@ export function App() {
   const [speedMs, setSpeedMs] = useState<number>(1100);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [pointerOverrides, setPointerOverrides] = useState<PinOverrideMap>({});
+  const [showSplash, setShowSplash] = useState<boolean>(true);
 
   // Draggable 50/50 split pane percentage (left editor width)
   const [splitPct, setSplitPct] = useState<number>(50);
@@ -204,6 +206,7 @@ export function App() {
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-black text-[#E4E4E7]">
+      {showSplash && <SplashIntro onDone={() => setShowSplash(false)} />}
       <TopBar
         presets={PRESETS}
         selectedPresetId={selectedPresetId}
