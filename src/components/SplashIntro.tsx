@@ -69,7 +69,7 @@ export function SplashIntro({ onDone }: SplashIntroProps) {
 
       {/* Visualization tagline */}
       <p className="sc-anim-tagline tabular-mono text-[12.5px] tracking-[0.02em] text-[#A1A1AA] text-center px-6">
-        Watch every pointer, state, and step come alive.
+        See your code think, one step at a time.
       </p>
     </div>
   );
