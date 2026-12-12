@@ -911,7 +911,13 @@ function instrumentBlockStatements(
 
     // `return ...;`
     if (t.text === 'return') {
-      const exprToks = stmtTokens.slice(1, stmtTokens[stmtTokens.length - 1].text === ';' ? -1 : undefined);
+      const hasSemi = stmtTokens[stmtTokens.length - 1]?.text === ';';
+      if (!hasSemi) {
+        // Preserve syntax error cleanly so g++ reports the missing semicolon
+        emitter.emitTokens(stmtTokens);
+        return j;
+      }
+      const exprToks = stmtTokens.slice(1, -1);
       const exprText = joinTokens(exprToks, true).trim();
       emitter.emit(t.wsBefore, stmtLine);
       if (!exprText) {
@@ -1027,6 +1033,7 @@ function buildParseExprForType(baseType: string, rawVar: string, paramName: stri
   if (norm === 'vector<vector<int>>' || norm === 'std::vector<vector<int>>') return `__sc_parse_vec2d_int(${rawVar})`;
   if (norm === 'vector<vector<longlong>>' || norm === 'std::vector<vector<longlong>>') return `__sc_parse_vec2d_ll(${rawVar})`;
   if (norm === 'ListNode*') return `__sc_parse_listnode(${rawVar}, "${paramName}")`;
+  if (norm === 'TreeNode*') return `__sc_parse_treenode(${rawVar}, "${paramName}")`;
   return `${baseType}{}`;
 }
 

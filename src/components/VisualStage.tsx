@@ -11,6 +11,7 @@ import { Array1DView } from './Array1DView.js';
 import { Grid2DView } from './Grid2DView.js';
 import { LinkedListView } from './LinkedListView.js';
 import { StateInspector } from './StateInspector.js';
+import { TreeView } from './TreeView.js';
 
 interface VisualStageProps {
   code: string;
@@ -46,6 +47,36 @@ function isListNodeVar(v: TrackedVar): v is TrackedVar & { value: number[] } {
   return v.type === 'ListNode*' && Array.isArray(v.value);
 }
 
+function isTreeNodeVar(v: TrackedVar): v is TrackedVar & { value: Array<number | null> } {
+  return v.type === 'TreeNode*' && Array.isArray(v.value);
+}
+
+/**
+ * Determines which 1D array a pointer variable most likely indexes by scanning
+ * subscript usages (`arrName[...ptrName...]`) in the C++ source.
+ */
+function inferPointerTargetArray(
+  ptrName: string,
+  arrayNames: string[],
+  code: string
+): string {
+  if (arrayNames.length <= 1) return arrayNames[0] ?? '';
+  let bestName = arrayNames[0];
+  let bestScore = -1;
+  for (const arrName of arrayNames) {
+    const directRe = new RegExp(`\\b${arrName}\\s*\\[\\s*${ptrName}\\s*\\]`, 'g');
+    const exprRe = new RegExp(`\\b${arrName}\\s*\\[[^\\]]*\\b${ptrName}\\b[^\\]]*\\]`, 'g');
+    const directMatches = (code.match(directRe) ?? []).length;
+    const exprMatches = (code.match(exprRe) ?? []).length;
+    const score = directMatches * 3 + exprMatches;
+    if (score > bestScore) {
+      bestScore = score;
+      bestName = arrName;
+    }
+  }
+  return bestScore > 0 ? bestName : arrayNames[0];
+}
+
 export function VisualStage({
   code,
   trace,
@@ -75,8 +106,10 @@ export function VisualStage({
 
   const grids2D = vars.filter(is2DVar);
   const linkedLists = vars.filter(isListNodeVar);
+  const trees = vars.filter(isTreeNodeVar);
 
-  const primary1DLen = primary1DItems.length > 0 ? primary1DItems[0].values.length : 0;
+  const primaryArrayNames = primary1DItems.map((a) => a.name);
+  const primary1DLen = primary1DItems.length > 0 ? Math.max(...primary1DItems.map((a) => a.values.length)) : 0;
   const has2DGridOnly = primary1DItems.length === 0 && grids2D.length > 0;
 
   const { pointers, isEffectivePointer } = classifyPointers(
@@ -85,7 +118,19 @@ export function VisualStage({
     has2DGridOnly,
     pointerOverrides
   );
-  const windowRange = detectActiveWindow(pointers, primary1DLen);
+  const pointersByArray = new Map<string, typeof pointers>();
+  for (const name of primaryArrayNames) pointersByArray.set(name, []);
+  for (const p of pointers) {
+    const targetName = inferPointerTargetArray(p.name, primaryArrayNames, code);
+    const targetArr = primary1DItems.find((a) => a.name === targetName);
+    if (targetArr) {
+      const bound = {
+        ...p,
+        inBounds: p.value >= 0 && p.value < targetArr.values.length,
+      };
+      pointersByArray.get(targetName)!.push(bound);
+    }
+  }
   const { rowIdx, colIdx } = detectGridCursors(vars);
 
   const codeLines = code.split(/\r?\n/);
@@ -180,19 +225,23 @@ export function VisualStage({
             )}
 
             {/* Primary 1D Arrays & Strings */}
-            {primary1DItems.map((arr, idx) => (
-              <Array1DView
-                key={arr.name}
-                name={arr.name}
-                values={arr.values}
-                isString={arr.isString}
-                pointers={idx === 0 ? pointers : []}
-                windowRange={idx === 0 ? windowRange : null}
-                reads={currentStep?.access.reads1D[arr.name] ?? []}
-                writes={currentStep?.access.writes1D[arr.name] ?? []}
-                activeLineSnippet={activeLineSnippet}
-              />
-            ))}
+            {primary1DItems.map((arr) => {
+              const arrPointers = pointersByArray.get(arr.name) ?? [];
+              const arrWindow = detectActiveWindow(arrPointers, arr.values.length);
+              return (
+                <Array1DView
+                  key={arr.name}
+                  name={arr.name}
+                  values={arr.values}
+                  isString={arr.isString}
+                  pointers={arrPointers}
+                  windowRange={arrWindow}
+                  reads={currentStep?.access.reads1D[arr.name] ?? []}
+                  writes={currentStep?.access.writes1D[arr.name] ?? []}
+                  activeLineSnippet={activeLineSnippet}
+                />
+              );
+            })}
 
             {/* Linked Lists (ListNode*) */}
             {linkedLists.map((ll) => (
@@ -201,6 +250,16 @@ export function VisualStage({
                 name={ll.name}
                 nodes={ll.value}
                 changed={changedSet.has(ll.name)}
+              />
+            ))}
+
+            {/* Binary Trees (TreeNode*) */}
+            {trees.map((tr) => (
+              <TreeView
+                key={tr.name}
+                name={tr.name}
+                nodes={tr.value}
+                changed={changedSet.has(tr.name)}
               />
             ))}
 

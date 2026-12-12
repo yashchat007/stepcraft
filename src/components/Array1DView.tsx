@@ -11,10 +11,6 @@ interface Array1DViewProps {
   activeLineSnippet?: string;
 }
 
-const CELL_WIDTH = 56;
-const CELL_GAP = 6;
-const STRIDE = CELL_WIDTH + CELL_GAP;
-
 function renderCompactLookupTable(name: string, values: unknown[], reads: number[], writes: number[]) {
   let zeroCount = 0;
   let negOneCount = 0;
@@ -24,6 +20,10 @@ function renderCompactLookupTable(name: string, values: unknown[], reads: number
   }
   const defaultVal = negOneCount > zeroCount ? -1 : 0;
   const isAsciiTable = values.length === 128 || values.length === 256;
+  const CELL_WIDTH = values.length > 10 ? 44 : 56;
+  const CELL_GAP = values.length > 10 ? 4 : 6;
+  const STRIDE = CELL_WIDTH + CELL_GAP;
+
   const readSet = new Set(reads);
   const writeSet = new Set(writes);
 
@@ -98,6 +98,10 @@ export function Array1DView({
   if (!isString && values.length > 32) {
     return renderCompactLookupTable(name, values, reads, writes);
   }
+
+  const CELL_WIDTH = values.length > 10 ? 44 : 56;
+  const CELL_GAP = values.length > 10 ? 4 : 6;
+  const STRIDE = CELL_WIDTH + CELL_GAP;
 
   const readSet = new Set(reads);
   const writeSet = new Set(writes);

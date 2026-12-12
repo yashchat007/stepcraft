@@ -298,6 +298,36 @@ inline string __sc_dump_val(ListNode* head) {
     return __sc_dump_val(static_cast<const ListNode*>(head));
 }
 
+inline string __sc_dump_val(const TreeNode* root) {
+    if (!root) return "{\"type\":\"TreeNode*\",\"value\":[]}";
+    vector<string> vals;
+    queue<const TreeNode*> q;
+    q.push(root);
+    while (!q.empty() && vals.size() < 63) {
+        const TreeNode* cur = q.front();
+        q.pop();
+        if (cur) {
+            vals.push_back(to_string(cur->val));
+            q.push(cur->left);
+            q.push(cur->right);
+        } else {
+            vals.push_back("null");
+        }
+    }
+    while (!vals.empty() && vals.back() == "null") vals.pop_back();
+    string out = "{\"type\":\"TreeNode*\",\"value\":[";
+    for (size_t i = 0; i < vals.size(); ++i) {
+        if (i) out += ',';
+        out += vals[i];
+    }
+    out += "]}";
+    return out;
+}
+
+inline string __sc_dump_val(TreeNode* root) {
+    return __sc_dump_val(static_cast<const TreeNode*>(root));
+}
+
 template <typename T>
 inline string __sc_dump_val(const T&) {
     return "{\"type\":\"other\",\"value\":\"<object>\"}";
@@ -615,6 +645,57 @@ inline ListNode* __sc_parse_listnode(const string& raw, const string& paramName 
         tail = tail->next;
     }
     return dummy.next;
+}
+
+inline TreeNode* __sc_parse_treenode(const string& raw, const string& paramName = "TreeNode*") {
+    string s = __sc_trim(raw);
+    if (s.empty() || s == "[]" || s == "null") return nullptr;
+    if (s.front() == '[' && s.back() == ']') {
+        s = s.substr(1, s.size() - 2);
+    }
+    vector<string> tokens;
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t comma = s.find(',', i);
+        string tok = __sc_trim(comma == string::npos ? s.substr(i) : s.substr(i, comma - i));
+        if (!tok.empty()) tokens.push_back(tok);
+        if (comma == string::npos) break;
+        i = comma + 1;
+    }
+    if (tokens.empty() || tokens[0] == "null" || tokens[0] == "NULL") return nullptr;
+    auto parseNodeVal = [&](const string& tok) -> int {
+        try {
+            size_t pos = 0;
+            int v = stoi(tok, &pos);
+            if (pos != tok.size()) throw 0;
+            return v;
+        } catch (...) {
+            throw __SC_InputError("Input mismatch: invalid node value '" + tok + "' in 'TreeNode* " + paramName + "' — click Input in the top bar to update test values.");
+        }
+    };
+    TreeNode* root = new TreeNode(parseNodeVal(tokens[0]));
+    queue<TreeNode*> q;
+    q.push(root);
+    size_t idx = 1;
+    while (!q.empty() && idx < tokens.size()) {
+        TreeNode* cur = q.front();
+        q.pop();
+        if (idx < tokens.size()) {
+            if (tokens[idx] != "null" && tokens[idx] != "NULL") {
+                cur->left = new TreeNode(parseNodeVal(tokens[idx]));
+                q.push(cur->left);
+            }
+            idx++;
+        }
+        if (idx < tokens.size()) {
+            if (tokens[idx] != "null" && tokens[idx] != "NULL") {
+                cur->right = new TreeNode(parseNodeVal(tokens[idx]));
+                q.push(cur->right);
+            }
+            idx++;
+        }
+    }
+    return root;
 }
 
 inline vector<string> __sc_parse_vec_str(const string& raw) {

@@ -139,6 +139,8 @@ export function generateDefaultInput(params: SignatureParam[]): string {
       const sample = listIdx === 0 ? '[2, 4, 3]' : '[5, 6, 4]';
       listIdx++;
       lines.push(`${p.name} = ${sample}`);
+    } else if (t === 'TreeNode*') {
+      lines.push(`${p.name} = [3, 9, 20, null, null, 15, 7]`);
     } else {
       lines.push(`${p.name} = 0`);
     }
@@ -169,7 +171,8 @@ function valueLooksCompatible(val: string, normalizedType: string): boolean {
     normalizedType === 'vector<int>' ||
     normalizedType === 'vector<long long>' ||
     normalizedType === 'vector<string>' ||
-    normalizedType === 'ListNode*'
+    normalizedType === 'ListNode*' ||
+    normalizedType === 'TreeNode*'
   ) {
     return v.startsWith('[') && !v.startsWith('[[');
   }
