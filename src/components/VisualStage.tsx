@@ -258,15 +258,42 @@ export function VisualStage({
               />
             ))}
 
-            {/* Binary Trees (TreeNode*) */}
-            {trees.map((tr) => (
-              <TreeView
-                key={tr.name}
-                name={tr.name}
-                snapshot={tr.value}
-                changed={changedSet.has(tr.name)}
-              />
-            ))}
+            {/* Binary Trees (TreeNode*) — merge secondary pointers into their parent tree */}
+            {(() => {
+              const renderedTrees: Array<{
+                name: string;
+                snapshot: TreeSnapshot;
+                nodeIds: Set<string>;
+                extraPointers: Array<{ name: string; nodeId: string | null }>;
+              }> = [];
+
+              for (const tr of trees) {
+                const activeId = tr.value.activeId;
+                const owner = renderedTrees.find(
+                  (rt) => (activeId && rt.nodeIds.has(activeId)) || (!activeId && tr.value.nodes.length === 0)
+                );
+                if (owner) {
+                  owner.extraPointers.push({ name: tr.name, nodeId: activeId });
+                } else {
+                  renderedTrees.push({
+                    name: tr.name,
+                    snapshot: tr.value,
+                    nodeIds: new Set(tr.value.nodes.map((n) => n.id)),
+                    extraPointers: [],
+                  });
+                }
+              }
+
+              return renderedTrees.map((rt) => (
+                <TreeView
+                  key={rt.name}
+                  name={rt.name}
+                  snapshot={rt.snapshot}
+                  changed={changedSet.has(rt.name)}
+                  extraPointers={rt.extraPointers}
+                />
+              ));
+            })()}
 
             {/* 2D Grids */}
             {grids2D.length > 0 && (

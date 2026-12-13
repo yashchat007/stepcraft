@@ -15,6 +15,7 @@ interface TreeViewProps {
   name: string;
   snapshot: TreeSnapshot;
   changed: boolean;
+  extraPointers?: Array<{ name: string; nodeId: string | null }>;
 }
 
 interface PositionedNode {
@@ -99,14 +100,27 @@ function layoutTreeGraph(snapshot: TreeSnapshot): {
   return { positioned, width, height };
 }
 
-export function TreeView({ name, snapshot }: TreeViewProps) {
+export function TreeView({ name, snapshot, extraPointers = [] }: TreeViewProps) {
   const { positioned, width, height } = layoutTreeGraph(snapshot);
   const byId = new Map(positioned.map((n) => [n.id, n]));
-  const activeNode = snapshot.activeId ? byId.get(snapshot.activeId) : null;
+
+  // Collect all pointer labels per node id (primary + extra pointers into this tree)
+  const labelsByNodeId = new Map<string, string[]>();
+  const allPointers: Array<{ name: string; nodeId: string | null }> = [
+    { name, nodeId: snapshot.activeId },
+    ...extraPointers,
+  ];
+  for (const p of allPointers) {
+    if (p.nodeId && byId.has(p.nodeId)) {
+      const list = labelsByNodeId.get(p.nodeId) ?? [];
+      if (!list.includes(p.name)) list.push(p.name);
+      labelsByNodeId.set(p.nodeId, list);
+    }
+  }
 
   return (
     <div className="py-1.5">
-      <div className="flex items-center justify-between mb-2.5 gap-3">
+      <div className="flex items-center justify-between mb-2.5 gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <span className="tabular-mono text-[13px] font-semibold text-white">{name}</span>
           <span className="tabular-mono text-[11px] text-[#71717A]">
@@ -114,15 +128,26 @@ export function TreeView({ name, snapshot }: TreeViewProps) {
           </span>
         </div>
 
-        {activeNode ? (
-          <span className="tabular-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-black">
-            {name} = {activeNode.val}
-          </span>
-        ) : (
-          <span className="tabular-mono text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#121214] border border-white/[0.12] text-[#A1A1AA]">
-            {name} = nullptr
-          </span>
-        )}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {allPointers.map((p) => {
+            const target = p.nodeId ? byId.get(p.nodeId) : null;
+            return target ? (
+              <span
+                key={p.name}
+                className="tabular-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-black"
+              >
+                {p.name} = {target.val}
+              </span>
+            ) : (
+              <span
+                key={p.name}
+                className="tabular-mono text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#121214] border border-white/[0.12] text-[#A1A1AA]"
+              >
+                {p.name} = nullptr
+              </span>
+            );
+          })}
+        </div>
       </div>
 
       <div className="overflow-x-auto pb-1">
@@ -142,7 +167,7 @@ export function TreeView({ name, snapshot }: TreeViewProps) {
               if (!node.parentId) return null;
               const parent = byId.get(node.parentId);
               if (!parent) return null;
-              const isActiveEdge = node.id === snapshot.activeId;
+              const isActiveEdge = labelsByNodeId.has(node.id);
               return (
                 <line
                   key={`e-${node.id}`}
@@ -158,15 +183,18 @@ export function TreeView({ name, snapshot }: TreeViewProps) {
 
             {/* Nodes */}
             {positioned.map((node) => {
-              const isActive = node.id === snapshot.activeId;
+              const ptrLabels = labelsByNodeId.get(node.id) ?? [];
+              const isActive = ptrLabels.length > 0;
+              const badgeText = ptrLabels.join(', ');
+              const badgeW = Math.max(44, badgeText.length * 6.5 + 14);
               return (
                 <g key={`n-${node.id}`} transform={`translate(${node.x}, ${node.y})`}>
                   {isActive && (
                     <g transform="translate(0, -30)">
                       <rect
-                        x={-22}
+                        x={-badgeW / 2}
                         y={-9}
-                        width={44}
+                        width={badgeW}
                         height={16}
                         rx={8}
                         fill="#FFFFFF"
@@ -180,7 +208,7 @@ export function TreeView({ name, snapshot }: TreeViewProps) {
                         fontWeight="700"
                         fontFamily="'JetBrains Mono', ui-monospace, monospace"
                       >
-                        {name}
+                        {badgeText}
                       </text>
                     </g>
                   )}

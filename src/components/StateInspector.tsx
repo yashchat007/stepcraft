@@ -12,21 +12,37 @@ interface StateInspectorProps {
   isLastStep: boolean;
 }
 
+function formatNestedItem(item: { type?: string; value?: unknown } | undefined): string {
+  if (!item) return 'null';
+  if (item.type === 'TreeNode*' && typeof item.value === 'object' && item.value !== null) {
+    const snap = item.value as { activeId?: string | null; nodes?: Array<{ id: string; val: number }> };
+    if (!snap.activeId) return 'null';
+    const found = snap.nodes?.find((n) => n.id === snap.activeId);
+    return found ? `node(${found.val})` : 'node';
+  }
+  if (item.type === 'ListNode*' && Array.isArray(item.value)) {
+    const arr = item.value as number[];
+    return arr.length > 0 ? `node(${arr[0]})` : 'null';
+  }
+  if (item.type === 'string') return `"${String(item.value)}"`;
+  return String(item.value);
+}
+
 function formatScalarValue(v: TrackedVar): string {
   if (v.type === 'bool') return v.value ? 'true' : 'false';
   if (v.type === 'string') return `"${String(v.value)}"`;
   if (v.type === 'char') return `'${String(v.value)}'`;
   if (v.type === 'map' && Array.isArray(v.value)) {
-    const entries = v.value as Array<[{ value: unknown }, { value: unknown }]>;
-    return `{ ${entries.map(([k, val]) => `${k.value}: ${val.value}`).join(', ')} }`;
+    const entries = v.value as Array<[{ type?: string; value: unknown }, { type?: string; value: unknown }]>;
+    return `{ ${entries.map(([k, val]) => `${formatNestedItem(k)}: ${formatNestedItem(val)}`).join(', ')} }`;
   }
   if (v.type === 'set' && Array.isArray(v.value)) {
-    const items = v.value as Array<{ value: unknown }>;
-    return `{ ${items.map((x) => String(x.value)).join(', ')} }`;
+    const items = v.value as Array<{ type?: string; value: unknown }>;
+    return `{ ${items.map((x) => formatNestedItem(x)).join(', ')} }`;
   }
   if (v.type === 'pair' && Array.isArray(v.value)) {
-    const [a, b] = v.value as Array<{ value: unknown }>;
-    return `(${a?.value}, ${b?.value})`;
+    const [a, b] = v.value as Array<{ type?: string; value: unknown }>;
+    return `(${formatNestedItem(a)}, ${formatNestedItem(b)})`;
   }
   return String(v.value);
 }
